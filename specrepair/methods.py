@@ -152,9 +152,25 @@ def neighbourhood(co: Checkout, index: SourceIndex, trigger: str, location: dict
     raise RuntimeError("NO_CRITERION_STATEMENT in every frame of the failing stack")
 
 
+def test_vocabulary(index: SourceIndex, locations: list[dict]) -> str:
+    """Source text of the failing tests and test methods on their stacks."""
+    texts = []
+    for location in locations:
+        test_class, _, test_name = location.get("trigger", "").partition("::")
+        texts.extend(m.source for m in index.lookup(test_class, test_name))
+        for frame in location.get("frames", []):
+            method = index.methods.get(frame["method"])
+            if method is not None:
+                texts.append(method.source)
+        if location.get("kind") == "assertion" and location.get("method") in index.methods:
+            texts.append(index.methods[location["method"]].source)
+    return "\n".join(texts)
+
+
 def select(index: SourceIndex, test_roots: list[str], locations: list[dict], graphs: list[dict], executed: set[str], limits: Limits) -> list[Selected]:
     """Merge per-test neighbourhoods and fill the method budget."""
     candidates: dict[str, dict] = {}
+    vocabulary = test_vocabulary(index, locations)
 
     def add(bytecode: str, distance: int, reason: str, lines=(), value_flow: bool = True):
         method = index.by_bytecode.get(bytecode)
@@ -170,6 +186,7 @@ def select(index: SourceIndex, test_roots: list[str], locations: list[dict], gra
         if reason not in entry["reasons"]:
             entry["reasons"].append(reason)
         entry["lines"].update(l for l in lines if l and l > 0)
+        entry["slice_lines"] = max(entry.get("slice_lines", 0), len([l for l in lines if l and l > 0]))
 
     current_test = [""]
     for location, graph in zip(locations, graphs):
@@ -193,12 +210,20 @@ def select(index: SourceIndex, test_roots: list[str], locations: list[dict], gra
     executed_group, static_group = [], []
     for signature, entry in candidates.items():
         (executed_group if entry["method"].bytecode_signature in executed else static_group).append(entry)
-    # Nearer first; at equal distance, methods whose values (data, heap,
-    # control, parameters, returns) reach the failure before methods related
-    # only through a call's completion or the call graph.
-    # Then methods related to more of the failing tests (each test's
-    # neighbourhood is computed independently).
-    order = lambda e: (e["distance"], not e["value_flow"], -len(e["tests"]), -len(e["reasons"]), e["method"].signature)
+    # Nearer first; at equal distance, in order:
+    #  - values (data, heap, control, parameters, returns) reaching the failure
+    #    before relations only through a call's completion or the call graph;
+    #  - related to more of the failing tests (independent neighbourhoods);
+    #  - declared in a class the failing tests mention by name;
+    #  - ordinary methods before constructors, initializers and trivial
+    #    accessors, which are usually context rather than behaviour;
+    #  - more of the method's own statements on the dependency paths.
+    for entry in candidates.values():
+        m = entry["method"]
+        entry["named_by_test"] = bool(re.search(r"\b" + re.escape(m.owner.rsplit(".", 1)[-1]) + r"\b", vocabulary))
+        entry["plumbing"] = m.name in ("<init>", "<clinit>") or (m.end - m.start <= 2 and not m.parameters)
+    order = lambda e: (e["distance"], not e["value_flow"], -len(e["tests"]), not e["named_by_test"], e["plumbing"],
+                       -e.get("slice_lines", 0), e["method"].signature)
     executed_group.sort(key=order)
     static_group.sort(key=order)
     reserved = min(len(static_group), int(round(limits.max_methods * limits.unexecuted_share)))
@@ -214,6 +239,8 @@ def select(index: SourceIndex, test_roots: list[str], locations: list[dict], gra
         reasons = entry["reasons"] + (["executed by the failing test(s)"] if executed_flag else ["not executed by the failing test(s); statically related"])
         if len(locations) > 1:
             reasons.append("related to " + str(len(entry["tests"])) + " of " + str(len(locations)) + " failing tests")
+        if entry["named_by_test"]:
+            reasons.append("its class is named in the failing test code")
         result.append(Selected(m.signature, m.bytecode_signature, index.relative(m.file), sorted(entry["lines"]), executed_flag, entry["distance"], rank, reasons))
     return result
 
