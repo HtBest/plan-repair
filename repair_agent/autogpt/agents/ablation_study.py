@@ -347,6 +347,7 @@ def _make_patched_generate_spec(
             from autogpt.commands.spec_generator import generate_raw_context_injection
 
             logger.info("ABLATION: spec_level=raw_context — injecting gathered context only")
+            kwargs.pop("mode", None)
             result = generate_raw_context_injection(*args, **kwargs)
             if result.get("success") and result.get("prompt_section", "").strip():
                 logger.info(
@@ -359,6 +360,7 @@ def _make_patched_generate_spec(
         return raw_context_generate_spec
 
     def ablation_generate_spec(*args, **kwargs) -> dict:
+        kwargs["mode"] = "natural"
         kwargs["use_spec_verifier"] = use_spec_verifier
         kwargs["use_self_clarification"] = use_self_clarification
         kwargs["spec_ablation_level"] = level

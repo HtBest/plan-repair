@@ -1,0 +1,81 @@
+{
+  "model": "gpt-6.1-sol",
+  "embedding_model": "",
+  "rag_corpus": "",
+  "freeze_file": "",
+  "development_gate_file": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/development-validation-v9/preparation-results.json",
+  "budget_usd": 10,
+  "prices_per_million": {
+    "input": 1.25,
+    "output": 5.0
+  },
+  "max_total_tokens_per_job": 350000,
+  "job_timeout_seconds": 2400,
+  "repetitions": 1,
+  "conditions": [
+    "baseline",
+    "natural",
+    "natural_dependencies",
+    "formal"
+  ],
+  "backends": [
+    "repairagent"
+  ],
+  "commands": {
+    "repairagent": [
+      "python",
+      "-m",
+      "formal_spec.experiments.launcher",
+      "--backend",
+      "repairagent",
+      "--bug",
+      "{bug_id}",
+      "--variant",
+      "{variant}",
+      "--condition",
+      "{condition}",
+      "--model",
+      "{model}",
+      "--run-dir",
+      "{run_dir}",
+      "--result-file",
+      "{result_file}"
+    ],
+    "reinfix": [
+      "python",
+      "-m",
+      "formal_spec.experiments.launcher",
+      "--backend",
+      "reinfix",
+      "--bug",
+      "{bug_id}",
+      "--variant",
+      "{variant}",
+      "--condition",
+      "{condition}",
+      "--model",
+      "{model}",
+      "--run-dir",
+      "{run_dir}",
+      "--result-file",
+      "{result_file}"
+    ]
+  },
+  "provider": {
+    "name": "cleanai",
+    "base_url": "https://api.cleanai.vip/v1",
+    "api_key_env": "CLEANAI_API_KEY",
+    "service_tier": "standard",
+    "request_timeout_seconds": 180,
+    "supports_stop_sequences": false,
+    "max_completions_per_request": 1
+  },
+  "campaign_budget_usd": 1000,
+  "campaign_ledger": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/campaign-budget.sqlite3",
+  "price_source": "https://cleanai.vip/api/pricing",
+  "price_snapshot": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/pricing.json",
+  "price_accounting": "Conservative input rate includes cache-write premium; cache discounts are not deducted",
+  "bug_ids": [
+    "Csv-11"
+  ]
+}

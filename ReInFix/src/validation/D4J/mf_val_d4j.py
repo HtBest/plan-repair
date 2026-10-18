@@ -13,13 +13,12 @@ import multiprocessing
 from pathlib import Path
 import concurrent.futures as cf
 from contextlib import contextmanager, redirect_stdout, redirect_stderr
+from validation_workspace import validation_root, clean_workspace, checked_child
 
 
 
 def clean_tmp_folder(tmp_dir):
-    if os.path.isdir(tmp_dir) and tmp_dir.startswith('/tmp/'):
-        shutil.rmtree(tmp_dir)
-    os.makedirs(tmp_dir)
+    clean_workspace(tmp_dir)
 
 
 def strip_lines(lines):
@@ -203,7 +202,7 @@ class ValInfo():
         self.patches = self.unvrf_patches[1]['patches']
         random.shuffle(self.patches)
         
-        self.validation_path = '/tmp/llm4apr_validation/'
+        self.validation_path = str(validation_root())
         self.proj_dir = os.path.join(self.validation_path, self.curr_bug)
         clean_tmp_folder(self.proj_dir)
         config_path = os.path.join(self.validation_path, 'config.json')
@@ -228,12 +227,16 @@ class ValInfo():
         
         
     def init_extract_project_info(self):
-        bug_path = self.dataset[self.curr_bug]['functions'][0]['path']
+        paths=list(dict.fromkeys(f['path'] for f in self.dataset[self.curr_bug]['functions']))
+        bug_path = paths[0]
         self.buggy_file_path = os.path.join(self.proj_dir, bug_path)
         self.encoding_mode, self.original_buggy_file_content = encoding_check(self.buggy_file_path)
 
         self.backup_buggy_file_path = f'{self.buggy_file_path}.llm4apr_backup'
         shutil.copyfile(self.buggy_file_path, self.backup_buggy_file_path)
+        for path in paths[1:]:
+            full=os.path.join(self.proj_dir,path)
+            shutil.copyfile(full,full+'.llm4apr_backup')
 
     
     def check_init_success(self):
@@ -276,34 +279,21 @@ class PatchValidation():
         self.patch_val_info = {}
 
     def apply_patch(self, bug_info, proj_dir, encoding_mode):
-        shift = {}
-        for function_id in range(1, len(bug_info['functions']) + 1):
-            function_edit = bug_info['functions'][function_id - 1]
-            function_id = str(function_id)
-            patch = self.patch_code[function_id]
-            patch_line_cnt = len(patch.split('\n')) -1
-            bug_path = function_edit['path']
-            if function_edit['path'] not in shift.keys():
-                shift[function_edit['path']] = 0
-            start_loc = function_edit['start_loc'] + shift[function_edit['path']]
-            end_loc = function_edit['end_loc'] + shift[function_edit['path']]
-            shift[function_edit['path']] += patch_line_cnt - (function_edit['end_loc'] - function_edit['start_loc'] + 1)
-            buggy_full_path = os.path.join(proj_dir, bug_path)  
-            with open(buggy_full_path, 'r', encoding=encoding_mode) as file:
-                orig_buggy_code = file.readlines()
-            with open(buggy_full_path, 'w', encoding=encoding_mode, errors='ignore') as file:
-                patched = False
-                for idx, line in enumerate(orig_buggy_code):
-                    if start_loc - 1 <= idx <= end_loc -1:
-                        if not patched:
-                            file.write(patch)
-                            patched = True
-                    else:
-                        file.write(line)
-                assert patched, f'[ERROR] [ASSERT FAILURE] insert_fix_into_src not pateced'
-        return
+        grouped={}
+        for i,function in enumerate(bug_info['functions'],1):
+            grouped.setdefault(function['path'],[]).append((function,self.patch_code[str(i)]))
+        for relative,edits in grouped.items():
+            path=Path(proj_dir)/relative
+            if not path.resolve().is_relative_to(Path(proj_dir).resolve()):raise ValueError('Source path escapes checkout')
+            lines=path.read_text(encoding=encoding_mode).splitlines(keepends=True)
+            upper=len(lines)+1
+            for function,patch in sorted(edits,key=lambda e:e[0]['start_loc'],reverse=True):
+                start=function['start_loc'];end=function['end_loc']
+                if not 1<=start<=end<upper:raise ValueError('Overlapping or invalid method ranges')
+                upper=start
+                lines[start-1:end]=(patch.rstrip('\n')+'\n').splitlines(keepends=True)
+            path.write_text(''.join(lines),encoding=encoding_mode)
 
-    
     def trigger_test_validation(self, trigger_tests, proj_dir):
         for trigger in trigger_tests:
             if self.patch_status == 'UNVERIFIED' or self.patch_status == 'PLAUSIBLE':
@@ -331,22 +321,21 @@ class PatchValidation():
         if '.llm4apr_backup' not in backup_buggy_file_path:
             print(f'[ERROR] .llm4apr_backup not in backup_file')
             return
+        checked_child(proj_dir)
+        for backup in Path(proj_dir).rglob('*.llm4apr_backup'):
+            target=str(backup).removesuffix('.llm4apr_backup')
+            shutil.move(target,f'{target}_{patch_id}_{self.patch_status}')
+            shutil.copyfile(backup,target)
         recover_buggy_path = backup_buggy_file_path.replace('.llm4apr_backup', '')
-        patched_backup_file_path = f'{recover_buggy_path}_{patch_id}_{self.patch_status}'
-        shutil.move(recover_buggy_path, patched_backup_file_path)
-        shutil.copyfile(backup_buggy_file_path, recover_buggy_path)
         with open(recover_buggy_path, 'r', encoding=encoding_mode) as f:
             file_content = f.read()
             assert orig_file_content == file_content, f'[ERROR] [ASSERT FAILURE] recover_original_file'
         
         # fix the bug of defects4j project's incremental compilation error in trigger test
-        assert proj_dir.startswith('/tmp/llm4apr_validation/'), f'[ERROR] [ASSERT FAILURE] \
-                recover_buggy_file FAILURE {proj_dir} NOT TEMP FILE'
-        rm_class_filename = os.path.basename(recover_buggy_path).replace('.java', '.class')
+        checked_child(proj_dir)
         root_dir = Path(proj_dir)
-        for file in root_dir.rglob(rm_class_filename):
+        for file in root_dir.rglob('*.class'):
             file.unlink()
-            return
 
     def summarize_patch_info(self, bug_name):
         self.patch_val_info = {
@@ -404,7 +393,7 @@ def validate_patches_per_bug(candidate_patch):
 
     if plausible_patches:
         
-        plausible_file_path = f"./mf-plausible/{val_info.curr_bug}-plausible.json"
+        plausible_file_path = str(Path(__file__).resolve().parent / "mf-plausible" / f"{val_info.curr_bug}-plausible.json")
         print(plausible_file_path)
         # with open(plausible_file_path, 'w') as f:
         #     json.dump(plausible_patches, f, indent=2)
@@ -453,7 +442,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('-i', type=str, required=True, help='patch file path')
     parser.add_argument('-o', type=str, required=False, help='validation result output path(Empty Dir)', \
-                        default='/tmp/llm4apr_validation/result')
+                        default=str(validation_root() / 'result'))
     parser.add_argument('-d', type=str, required=False, help='validation dataset path path')
     parser.add_argument('-log', action='store_true', help='log mode(std-o/e to validation.log).')
     args = parser.parse_args()
@@ -467,8 +456,8 @@ if __name__ == '__main__':
     input_patch_file =  os.path.abspath(args.i)
     output_result_dir =  os.path.abspath(args.o)
 
-    validation_tmp_path = '/tmp/llm4apr_validation/'
-    validation_config_path = '/tmp/llm4apr_validation/config.json'
+    validation_tmp_path = str(validation_root())
+    validation_config_path = str(validation_root() / 'config.json')
     log_file_path = os.path.join(os.path.abspath(args.o), 'validation.log')
 
     clean_tmp_folder(validation_tmp_path)

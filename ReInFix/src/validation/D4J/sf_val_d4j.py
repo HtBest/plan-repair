@@ -13,13 +13,12 @@ import multiprocessing
 from pathlib import Path
 import concurrent.futures as cf
 from contextlib import contextmanager, redirect_stdout, redirect_stderr
+from validation_workspace import validation_root, clean_workspace, checked_child
 
 
 
 def clean_tmp_folder(tmp_dir):
-    if os.path.isdir(tmp_dir) and tmp_dir.startswith('/tmp/'):
-        shutil.rmtree(tmp_dir)
-    os.makedirs(tmp_dir)
+    clean_workspace(tmp_dir)
 
 
 def strip_lines(lines):
@@ -203,7 +202,7 @@ class ValInfo():
         self.patches = self.unvrf_patches[1]['patches']
         random.shuffle(self.patches)
         
-        self.validation_path = '/tmp/llm4apr_validation/'
+        self.validation_path = str(validation_root())
         self.proj_dir = os.path.join(self.validation_path, self.curr_bug)
         clean_tmp_folder(self.proj_dir)
         config_path = os.path.join(self.validation_path, 'config.json')
@@ -332,8 +331,7 @@ class PatchValidation():
             assert orig_file_content == file_content, f'[ERROR] [ASSERT FAILURE] recover_original_file'
         
         # fix the bug of defects4j project's incremental compilation error in trigger test
-        assert proj_dir.startswith('/tmp/llm4apr_validation/'), f'[ERROR] [ASSERT FAILURE] \
-                recover_buggy_file FAILURE {proj_dir} NOT TEMP FILE'
+        checked_child(proj_dir)
         rm_class_filename = os.path.basename(recover_buggy_path).replace('.java', '.class')
         root_dir = Path(proj_dir)
         for file in root_dir.rglob(rm_class_filename):
@@ -433,7 +431,7 @@ def validate_patches_per_bug(candidate_patch):
     # 新增: 保存 PLAUSIBLE 补丁到文件
     if plausible_patches:
         
-        plausible_file_path = f"./sf-plausible/{val_info.curr_bug}-plausible.json"
+        plausible_file_path = str(Path(__file__).resolve().parent / "sf-plausible" / f"{val_info.curr_bug}-plausible.json")
         print(plausible_file_path)
         # with open(plausible_file_path, 'w') as f:
         #     json.dump(plausible_patches, f, indent=2)
@@ -484,7 +482,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('-i', type=str, required=True, help='patch file path')
     parser.add_argument('-o', type=str, required=False, help='validation result output path(Empty Dir)', \
-                        default='/tmp/llm4apr_validation/result')
+                        default=str(validation_root() / 'result'))
     parser.add_argument('-d', type=str, required=False, help='validation dataset path')
     parser.add_argument('-log', action='store_true', help='log mode(std-o/e to validation.log).')
     args = parser.parse_args()
@@ -498,8 +496,8 @@ if __name__ == '__main__':
     input_patch_file =  os.path.abspath(args.i)
     output_result_dir =  os.path.abspath(args.o)
 
-    validation_tmp_path = '/tmp/llm4apr_validation/'
-    validation_config_path = '/tmp/llm4apr_validation/config.json'
+    validation_tmp_path = str(validation_root())
+    validation_config_path = str(validation_root() / 'config.json')
     log_file_path = os.path.join(os.path.abspath(args.o), 'validation.log')
 
     clean_tmp_folder(validation_tmp_path)

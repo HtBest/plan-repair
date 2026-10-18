@@ -1,0 +1,9 @@
+{
+  "source": "OpenJML bundled JML specifications",
+  "specs_dir": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/tools/openjml/specs",
+  "spec_files": 299,
+  "specs_sha256": "7084b1e3c2e6e5c3bca69443667c8355a2abd3775ed1d051a799513c61b1f5ad",
+  "openjml_version": "21.0.28\nOpenJML 01a0fe69db3d2d072af1345fcadeb79d9cc7d419\nSpecs 1a91cb699082d05ac7f67c28611210b4e1485afb\nJMLAnnotations b598ab62d812b2db361c190aeecc2df712f7d107\nSolvers 313b4e04507949486bbf8fdb2c461613ea125c54\nopenjml.github.io 5b719b37695984140fd1f84b87de5a97a6b0041b",
+  "pure_methods": 1406,
+  "rule": "method or enclosing class annotated pure/spec_pure/strictly_pure; model methods excluded"
+}

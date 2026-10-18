@@ -19,6 +19,7 @@ import openai
 from langchain.agents import AgentExecutor, create_react_agent
 from langchain_community.callbacks import get_openai_callback
 from langchain_openai import ChatOpenAI
+from chat_compat import patch_responses
 
 from experiment_manager import (
     current_experiment_dir,
@@ -218,6 +219,8 @@ def _validate_mf_patches(bug_name: str, patches_file: str, dataset_path: str) ->
         os.chdir(val_dir)
         sys.path.insert(0, str(val_dir))
         from mf_val_d4j import validate_patches_per_bug  # noqa: WPS433
+        from validation_workspace import configure
+        configure(dataset_path,Path(current_experiment_dir())/'validation-results')
 
         with open(patches_file, encoding="utf-8") as handle:
             candidate = json.load(handle)
@@ -366,8 +369,9 @@ def run_single_bug(
     err_msg = str(err_msg_list)
     solutions_path = output_root / "mf_solutions" / "{}.json".format(bug_name)
     patches_path = output_root / "mf_patches" / "{}.json".format(bug_name)
-    react_out_path = experiment_subdir(
-        "responses", "model_responses_{}".format(bug_name.replace("-", "_"))
+    responses_dir = Path(experiment_subdir("responses"))
+    react_out_path = str(
+        responses_dir / "model_responses_{}.txt".format(bug_name.replace("-", "_"))
     )
 
     if use_spec:
@@ -555,22 +559,22 @@ def run_single_bug(
                     function_count,
                 )
             try:
-                response = openai.chat.completions.create(
+                for response in patch_responses(openai,
                     messages=[{"role": "user", "content": prompt_patch}],
                     model=analysis_model,
                     n=5,
                     temperature=0.8,
-                )
-                usage = response.usage
-                if usage:
-                    prompt_tokens += usage.prompt_tokens
-                    completion_tokens += usage.completion_tokens
-                    cost_usd += _estimate_patch_cost(usage)
-                for choice in response.choices:
-                    patches = _parse_mf_patches(choice.message.content.strip(), function_count)
-                    if patches:
-                        fixes_attempted += len(patches)
-                        _append_mf_patches_to_json(patches, str(patches_path), bug_name)
+                ):
+                    usage = response.usage
+                    if usage:
+                        prompt_tokens += usage.prompt_tokens
+                        completion_tokens += usage.completion_tokens
+                        cost_usd += _estimate_patch_cost(usage)
+                    for choice in response.choices:
+                        patches = _parse_mf_patches(choice.message.content.strip(), function_count)
+                        if patches:
+                            fixes_attempted += len(patches)
+                            _append_mf_patches_to_json(patches, str(patches_path), bug_name)
             except openai.OpenAIError as exc:
                 log("Patch API error: {}".format(exc))
                 break

@@ -1,0 +1,1083 @@
+{
+  "schema_version": "1.0",
+  "date": "2026-10-09",
+  "overall": "INCOMPLETE",
+  "scope": "Development status, not an effectiveness report",
+  "upstream": "https://github.com/HtBest/plan-repair.git",
+  "source_revision": "549e689df93040fe1ec1702dbd7aef46f4c148e6",
+  "source_digest": "39e33f4d9b5a739c3ec392353c4360358e2cd7bac1975a177d741b3ab6c6b644",
+  "analysis_jar_sha256": "e85b4b8151f0636b7c0c96bac04bd4661e06c5e346e36b9552d6c39f34ef1105",
+  "manifest_hash": "aae6fffdf7ed9699fb18d31a8a8f28e3ed562758171e42415347eeab168de519",
+  "formal_configuration_frozen": false,
+  "live_model_requests": 350,
+  "repair_effectiveness_jobs": 0,
+  "milestones": {
+    "M0": "MACOS_ENVIRONMENT_AND_NATIVE_CONTROL_VERIFIED",
+    "M1": "REAL_GRAPH_CONSTRUCTION_VERIFIED_10_OF_10_CURRENT_SOURCE",
+    "M2": "COMPONENTS_AND_REAL_LLM_CONTRACT_DIAGNOSTIC_COMPLETE",
+    "M3": "COMPONENTS_VERIFIED_REAL_CONTRACT_FAILURES_EXPLAINED",
+    "M4": "REAL_REPAIRAGENT_AND_REINFIX_BM25_DEVELOPMENT_SMOKE_COMPLETE",
+    "M5": "PREREGISTERED_20_DEFECT_80_JOB_REPAIRAGENT_PILOT_INCOMPLETE_INTERRUPTED_AI_ASSISTED_LABELS_COMPLETE",
+    "M6": "FORMAL_EXPERIMENTS_NOT_RUN_HUMAN_LABELS_ZERO"
+  },
+  "real_preparation": {
+    "total": 10,
+    "pass": 10,
+    "unknown": 0,
+    "status": "GRAPH_PREPARATION_PASS",
+    "source_unchanged": true,
+    "analysis_jar_unchanged": true,
+    "preparation_gate_passed": true,
+    "gate_verified_against_current_source": true,
+    "artifact": "../tmp/development-validation-v14/preparation-results.json",
+    "selected_semantics_unknown_defects": 9,
+    "expectations_resolved": 0,
+    "expectations_unknown": 30,
+    "peak_java_tree_rss_kib_sampled": 2667188,
+    "rss_sampling_seconds": 0.25,
+    "scope": "Graph construction only; selected unresolved calls and unavailable test mappings still block full contracts",
+    "results": [
+      {
+        "bug_id": "Chart-2",
+        "status": "PASS",
+        "nodes": 1920,
+        "edges": 3265,
+        "expectations_resolved": 0,
+        "expectations_unknown": 12,
+        "unresolved_calls_in_slice": 10,
+        "elapsed_seconds": 136.30542874988168
+      },
+      {
+        "bug_id": "Csv-11",
+        "status": "PASS",
+        "nodes": 1876,
+        "edges": 5121,
+        "expectations_resolved": 0,
+        "expectations_unknown": 0,
+        "unresolved_calls_in_slice": 0,
+        "elapsed_seconds": 34.92005379218608
+      },
+      {
+        "bug_id": "Codec-1",
+        "status": "PASS",
+        "nodes": 6594,
+        "edges": 21813,
+        "expectations_resolved": 0,
+        "expectations_unknown": 5,
+        "unresolved_calls_in_slice": 2,
+        "elapsed_seconds": 107.55675466684625
+      },
+      {
+        "bug_id": "JacksonXml-3",
+        "status": "PASS",
+        "nodes": 1197,
+        "edges": 3117,
+        "expectations_resolved": 0,
+        "expectations_unknown": 2,
+        "unresolved_calls_in_slice": 13,
+        "elapsed_seconds": 39.429370125057176
+      },
+      {
+        "bug_id": "JxPath-20",
+        "status": "PASS",
+        "nodes": 7926,
+        "edges": 21187,
+        "expectations_resolved": 0,
+        "expectations_unknown": 0,
+        "unresolved_calls_in_slice": 31,
+        "elapsed_seconds": 55.14376454195008
+      },
+      {
+        "bug_id": "Mockito-11",
+        "status": "PASS",
+        "nodes": 4357,
+        "edges": 7217,
+        "expectations_resolved": 0,
+        "expectations_unknown": 2,
+        "unresolved_calls_in_slice": 133,
+        "elapsed_seconds": 389.39352312497795
+      },
+      {
+        "bug_id": "Math-54",
+        "status": "PASS",
+        "nodes": 4235,
+        "edges": 33986,
+        "expectations_resolved": 0,
+        "expectations_unknown": 4,
+        "unresolved_calls_in_slice": 1,
+        "elapsed_seconds": 65.8508398339618
+      },
+      {
+        "bug_id": "Collections-25",
+        "status": "PASS",
+        "nodes": 775,
+        "edges": 1250,
+        "expectations_resolved": 0,
+        "expectations_unknown": 4,
+        "unresolved_calls_in_slice": 17,
+        "elapsed_seconds": 52.287669042125344
+      },
+      {
+        "bug_id": "Compress-16",
+        "status": "PASS",
+        "nodes": 2289,
+        "edges": 6461,
+        "expectations_resolved": 0,
+        "expectations_unknown": 1,
+        "unresolved_calls_in_slice": 6,
+        "elapsed_seconds": 44.97536295792088
+      },
+      {
+        "bug_id": "Closure-37",
+        "status": "PASS",
+        "nodes": 18038,
+        "edges": 35288,
+        "expectations_resolved": 0,
+        "expectations_unknown": 0,
+        "unresolved_calls_in_slice": 134,
+        "elapsed_seconds": 127.04754483303986
+      }
+    ],
+    "source_digest": "39e33f4d9b5a739c3ec392353c4360358e2cd7bac1975a177d741b3ab6c6b644"
+  },
+  "real_criterion_binding": {
+    "bug_id": "Codec-1",
+    "status": "PASS",
+    "scope": "Assertion argument binding only, not a dependence slice",
+    "artifact": "../tmp/assertion-binding-real/Codec-1/binding.json"
+  },
+  "reference_evaluator_validation": {
+    "bug_id": "Csv-11",
+    "trigger_tests": "PASS",
+    "full_suite": "PASS",
+    "scope": "Reference-repair evaluator validation only; not generated-repair effectiveness",
+    "artifact": "../tmp/evaluator-reference-smoke/"
+  },
+  "remaining_engineering": [
+    "Library/reflective semantics on selected dependency paths",
+    "Reliable complex test/state mapping",
+    "Full Linux backend/Defects4J reproduction",
+    "Optional dependency-method runtime contract checks"
+  ],
+  "required_inputs": [],
+  "remaining_research": [
+    "Ten-defect generation diagnostic accepted 0/10; selected dependency semantics and complex test mappings remain unknown. Expand supported expressions without weakening checks.",
+    "Pilot and formal source/config freeze",
+    "Main controlled experiments and mechanism subset",
+    "Blind patch correctness review and final statistical report",
+    "Pilot/full-effectiveness and future patch review remain; present subagent reviews are AI-assisted, not human or blind gold-standard labels."
+  ],
+  "checks": {
+    "pytest": {
+      "tests": 78,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "artifact": "../tmp/final-tests.xml"
+    },
+    "reinfix_static_checks_passed": 4,
+    "backend_pip_checks_passed": 2,
+    "python_compileall": "PASS",
+    "git_diff_check": "PASS",
+    "targeted_freeze_native": {
+      "tests": 14,
+      "failures": 0,
+      "artifact": "../tmp/freeze-native-tests.xml"
+    },
+    "final_provenance_tests": {
+      "tests": 10,
+      "failures": 0,
+      "artifact": "../tmp/final-provenance-tests.xml"
+    }
+  },
+  "previous_real_preparation": {
+    "total": 10,
+    "pass": 9,
+    "unknown": 1,
+    "source_unchanged": true,
+    "artifact": "../tmp/development-validation-v5/preparation-results.json",
+    "limitation": "Earlier source version; Compress missing completion dependency was subsequently fixed"
+  },
+  "reference_native_repairagent": {
+    "bug_id": "Csv-11",
+    "synthetic": true,
+    "external_model_requests": 0,
+    "success": {
+      "cycles": 1,
+      "local_requests": 2,
+      "patch_count": 1,
+      "exit_code": 0,
+      "artifact": "../tmp/controlled-native-repairagent-v2/summary.json"
+    },
+    "budget_exhausted": {
+      "cycles": 1,
+      "local_requests": 1,
+      "patch_count": 0,
+      "exit_code": 1,
+      "artifact": "../tmp/controlled-native-repairagent-budget/summary.json"
+    },
+    "scope": "Reference repair and fake provider; actual native tools/full suite/restoration; not repair effectiveness"
+  },
+  "linux_component_reproduction": {
+    "status": "PASS_WITH_BACKEND_SCOPE_EXCLUDED",
+    "passed_distinct_tests": 50,
+    "native_backend_tests_skipped": 5,
+    "artifact": "../tmp/linux-check/summary.json",
+    "scope": "Public component code reproduced on Linux/amd64; native Python environments and Defects4J/live repair not reproduced",
+    "environment_correction": "Install procps and the JUnit fixture JAR",
+    "source_digest": "a14bd3a85ef174da50ad4f99b55c8e410ac0a5add993a54f24861d3d1d593c64",
+    "current_source_difference": [
+      "formal_spec/experiments/launcher.py: candidate-selection provenance text only"
+    ]
+  },
+  "external_blockers": {
+    "cleanai_embeddings": {
+      "endpoint": "https://api.cleanai.vip/v1/embeddings",
+      "model": "text-embedding-3-large",
+      "http_status": 503,
+      "error_code": "provider_authentication_required",
+      "message": "The embeddings provider is not authenticated.",
+      "human_action": "CleanAI service maintainer must authenticate/enable the matched embedding provider and supply its actual embedding price",
+      "evidence": "../tmp/reinfix-official/embedding-probe.json",
+      "status": "HISTORICAL_ONLY_FOR_OFFICIAL_EMBEDDING_CONTROL",
+      "current_experiment": "NOT_REQUIRED_BM25_LLM_ONLY"
+    }
+  },
+  "dependency_configuration": {
+    "call_graph": "zero-one CFA",
+    "heap_model": "type-field",
+    "heap_flow": "flow-insensitive",
+    "slice_algorithm": "graph-reachability",
+    "reflection": "NONE",
+    "scalar_sdg": "WALA NO_HEAP with FULL control",
+    "added_edges": [
+      "HEAP_DATA_DEP",
+      "CALL_COMPLETION_DEP",
+      "CONSERVATIVE_DISPATCH_DEP",
+      "BYTECODE_GETTER_DEP",
+      "BYTECODE_GETTER_HEAP_DEP"
+    ],
+    "limitation": "Conservative overapproximation; selected unresolved calls block contract acceptance"
+  },
+  "backend_stopping_rule": {
+    "repairagent": "First full-suite plausible patch or maximum 40 cycles; nonzero batch exit when any bug fails",
+    "scope": "Common correction for all conditions; not an exact reproduction of historical stopping behavior"
+  },
+  "accepted_real_model_contracts": 1,
+  "provider_authorization": {
+    "provider": "cleanai",
+    "base_url": "https://api.cleanai.vip/v1",
+    "total_api_budget_usd": 1000,
+    "model_assumed": "gpt-6.1-sol",
+    "service_tier": "default standard",
+    "published_prices_per_million": {
+      "input": 1,
+      "output": 5
+    },
+    "accounting_prices_per_million": {
+      "input": 1.25,
+      "output": 5
+    },
+    "campaign_ledger": "../tmp/cleanai/campaign-budget.sqlite3",
+    "initial_batch_budget_usd": 10,
+    "configuration": "experiments/configs/cleanai-llm-only-smoke.json"
+  },
+  "current_work": "AI-assisted patch/contract reviews completed; 109 contract disagreements adjudicated (22 remain UNKNOWN). The preregistered RepairAgent pilot stopped before completion: 36 jobs are recorded in results.jsonl, and one additional Time-27 natural job has a complete backend artifact but no runner result row. No source or manifest changes occurred during the pilot.",
+  "live_development": {
+    "artifact": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/llm-only-both-smoke-v5",
+    "total": 8,
+    "plausible": 7,
+    "formal_accepted": 1,
+    "conditions": [
+      "baseline",
+      "natural",
+      "natural_dependencies",
+      "formal"
+    ],
+    "scope": "Single-defect LLM-only/BM25 development diagnostic; not formal effectiveness or independent patch correctness",
+    "rows": [
+      {
+        "backend": "reinfix",
+        "condition": "baseline",
+        "status": "completed",
+        "plausible": true,
+        "chat_requests": 9,
+        "embedding_requests": 0,
+        "actual_cost_usd": 0.0377137500000001,
+        "artifact_dir": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/llm-only-both-smoke-v5/Csv-11-reinfix-baseline-0-94267a4d",
+        "spec_success": false
+      },
+      {
+        "backend": "reinfix",
+        "condition": "formal",
+        "status": "completed",
+        "plausible": false,
+        "chat_requests": 6,
+        "embedding_requests": 0,
+        "actual_cost_usd": 0.10930125000000002,
+        "artifact_dir": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/llm-only-both-smoke-v5/Csv-11-reinfix-formal-0-68fad6e7",
+        "spec_success": false
+      },
+      {
+        "backend": "reinfix",
+        "condition": "natural",
+        "status": "completed",
+        "plausible": true,
+        "chat_requests": 19,
+        "embedding_requests": 0,
+        "actual_cost_usd": 0.10840375000000013,
+        "artifact_dir": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/llm-only-both-smoke-v5/Csv-11-reinfix-natural-0-5cd0f74b",
+        "spec_success": true
+      },
+      {
+        "backend": "reinfix",
+        "condition": "natural_dependencies",
+        "status": "completed",
+        "plausible": true,
+        "chat_requests": 10,
+        "embedding_requests": 0,
+        "actual_cost_usd": 0.09919250000000013,
+        "artifact_dir": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/llm-only-both-smoke-v5/Csv-11-reinfix-natural_dependencies-0-a8ff3b0e",
+        "spec_success": true
+      },
+      {
+        "backend": "repairagent",
+        "condition": "baseline",
+        "status": "completed",
+        "plausible": true,
+        "chat_requests": 6,
+        "embedding_requests": 0,
+        "actual_cost_usd": 0.044283750000000066,
+        "artifact_dir": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/llm-only-both-smoke-v5/Csv-11-repairagent-baseline-0-b5893c99",
+        "spec_success": true
+      },
+      {
+        "backend": "repairagent",
+        "condition": "formal",
+        "status": "completed",
+        "plausible": true,
+        "chat_requests": 8,
+        "embedding_requests": 0,
+        "actual_cost_usd": 0.10299750000000008,
+        "artifact_dir": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/llm-only-both-smoke-v5/Csv-11-repairagent-formal-0-6e598c7e",
+        "spec_success": true
+      },
+      {
+        "backend": "repairagent",
+        "condition": "natural",
+        "status": "completed",
+        "plausible": true,
+        "chat_requests": 6,
+        "embedding_requests": 0,
+        "actual_cost_usd": 0.0445937500000001,
+        "artifact_dir": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/llm-only-both-smoke-v5/Csv-11-repairagent-natural-0-6e80c8a0",
+        "spec_success": true
+      },
+      {
+        "backend": "repairagent",
+        "condition": "natural_dependencies",
+        "status": "completed",
+        "plausible": true,
+        "chat_requests": 6,
+        "embedding_requests": 0,
+        "actual_cost_usd": 0.059543749999999895,
+        "artifact_dir": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/llm-only-both-smoke-v5/Csv-11-repairagent-natural_dependencies-0-e60cde5d",
+        "spec_success": true
+      }
+    ]
+  },
+  "campaign_budget": {
+    "ledger": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/campaign-budget.sqlite3",
+    "provider": "https://api.cleanai.vip/v1",
+    "budget_usd": 1000.0,
+    "accounted_cost_usd": 6.772157,
+    "remaining_budget_usd": 993.227843,
+    "requests": 383,
+    "pending_requests": 1
+  },
+  "component_tests": {
+    "artifact": "../tmp/final-tests.xml",
+    "passed": 78,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "live_provider_request_attempts": 361,
+  "linux_current_components": {
+    "scope": "Current-source Linux public components, not full native-backend/Defects4J reproduction",
+    "passed": 57,
+    "skipped": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped_tests": [
+      {
+        "test": "test_native_success_saves_history_then_stops",
+        "reason": "RepairAgent legacy environment is not installed"
+      },
+      {
+        "test": "test_native_history_uses_executed_command_format_and_prices",
+        "reason": "RepairAgent legacy environment is not installed"
+      },
+      {
+        "test": "test_native_continuous_budget_is_not_reset[1-40-1]",
+        "reason": "RepairAgent legacy environment is not installed"
+      },
+      {
+        "test": "test_native_continuous_budget_is_not_reset[3-40-3]",
+        "reason": "RepairAgent legacy environment is not installed"
+      },
+      {
+        "test": "test_native_continuous_budget_is_not_reset[5-2-2]",
+        "reason": "RepairAgent legacy environment is not installed"
+      },
+      {
+        "test": "test_native_cli_propagates_batch_failure_and_rejects_zero_limit",
+        "reason": "RepairAgent legacy environment is not installed"
+      },
+      {
+        "test": "test_native_rag_preserves_vectors_headers_and_gc_state",
+        "reason": "ReInFix native environment is not installed"
+      }
+    ],
+    "artifact": "../tmp/linux-check-rag-final/summary.json",
+    "provenance": "provenance.json",
+    "image": "brief-linux-check:2",
+    "network": "disabled",
+    "external_model_requests": 0
+  },
+  "review_artifacts": {
+    "patches": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/annotation/patch-packet",
+    "contract_quality": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/annotation/quality-packet",
+    "ai_assisted_patch_reviews": [
+      "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/annotation/patch-review-a.json",
+      "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/annotation/patch-review-b.json"
+    ],
+    "ai_assisted_contract_reviews": [
+      "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/annotation/contract-review-a.json",
+      "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/annotation/contract-review-b.json"
+    ],
+    "annotation_provenance": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/annotation/annotation-provenance.json",
+    "human_labels_completed": 0,
+    "ai_assisted_unique_patch_labels": 3,
+    "ai_assisted_clause_check_labels_per_reviewer": 366,
+    "contract_agreements": 257,
+    "contract_disagreements": 109,
+    "adjudication": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/annotation/contract-adjudication.json",
+    "adjudicated_full_labels": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/annotation/contract-labels-adjudicated.csv",
+    "adjudicated_scored_labels": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/annotation/contract-labels-adjudicated-scored.csv",
+    "adjudicated_quality_score": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/annotation/quality-score-adjudicated.json",
+    "adjudicated_disagreements": 109,
+    "adjudication_changed_labels": 87,
+    "adjudication_remaining_unknown": 22
+  },
+  "previous_stable_real_preparation": {
+    "total": 10,
+    "pass": 10,
+    "unknown": 0,
+    "status": "GRAPH_PREPARATION_PASS",
+    "source_unchanged": true,
+    "analysis_jar_unchanged": true,
+    "preparation_gate_passed": true,
+    "gate_verified_against_current_source": true,
+    "artifact": "../tmp/development-validation-v9/preparation-results.json",
+    "selected_semantics_unknown_defects": 9,
+    "expectations_resolved": 0,
+    "expectations_unknown": 30,
+    "peak_java_tree_rss_kib_sampled": 2740360,
+    "rss_sampling_seconds": 0.25,
+    "scope": "Graph construction only; selected unresolved calls and unavailable test mappings still block full contracts",
+    "results": [
+      {
+        "bug_id": "Chart-2",
+        "status": "PASS",
+        "nodes": 1920,
+        "edges": 3265,
+        "unresolved_calls_in_slice": 10,
+        "expectations_resolved": 0,
+        "expectations_unknown": 12
+      },
+      {
+        "bug_id": "Csv-11",
+        "status": "PASS",
+        "nodes": 1876,
+        "edges": 5121,
+        "unresolved_calls_in_slice": 0,
+        "expectations_resolved": 0,
+        "expectations_unknown": 0
+      },
+      {
+        "bug_id": "Codec-1",
+        "status": "PASS",
+        "nodes": 6594,
+        "edges": 21813,
+        "unresolved_calls_in_slice": 2,
+        "expectations_resolved": 0,
+        "expectations_unknown": 5
+      },
+      {
+        "bug_id": "JacksonXml-3",
+        "status": "PASS",
+        "nodes": 1197,
+        "edges": 3117,
+        "unresolved_calls_in_slice": 13,
+        "expectations_resolved": 0,
+        "expectations_unknown": 2
+      },
+      {
+        "bug_id": "JxPath-20",
+        "status": "PASS",
+        "nodes": 7926,
+        "edges": 21187,
+        "unresolved_calls_in_slice": 31,
+        "expectations_resolved": 0,
+        "expectations_unknown": 0
+      },
+      {
+        "bug_id": "Mockito-11",
+        "status": "PASS",
+        "nodes": 4357,
+        "edges": 7217,
+        "unresolved_calls_in_slice": 133,
+        "expectations_resolved": 0,
+        "expectations_unknown": 2
+      },
+      {
+        "bug_id": "Math-54",
+        "status": "PASS",
+        "nodes": 4235,
+        "edges": 33986,
+        "unresolved_calls_in_slice": 1,
+        "expectations_resolved": 0,
+        "expectations_unknown": 4
+      },
+      {
+        "bug_id": "Collections-25",
+        "status": "PASS",
+        "nodes": 775,
+        "edges": 1250,
+        "unresolved_calls_in_slice": 17,
+        "expectations_resolved": 0,
+        "expectations_unknown": 4
+      },
+      {
+        "bug_id": "Compress-16",
+        "status": "PASS",
+        "nodes": 2289,
+        "edges": 6461,
+        "unresolved_calls_in_slice": 6,
+        "expectations_resolved": 0,
+        "expectations_unknown": 1
+      },
+      {
+        "bug_id": "Closure-37",
+        "status": "PASS",
+        "nodes": 18038,
+        "edges": 35288,
+        "unresolved_calls_in_slice": 134,
+        "expectations_resolved": 0,
+        "expectations_unknown": 0
+      }
+    ]
+  },
+  "previous_linux_components": {
+    "scope": "Current-source Linux public components, not full backend/Defects4J reproduction",
+    "passed": 56,
+    "skipped": 6,
+    "failures": 0,
+    "errors": 0,
+    "skipped_tests": [
+      {
+        "test": "test_native_success_saves_history_then_stops",
+        "reason": "RepairAgent legacy environment is not installed"
+      },
+      {
+        "test": "test_native_history_uses_executed_command_format_and_prices",
+        "reason": "RepairAgent legacy environment is not installed"
+      },
+      {
+        "test": "test_native_continuous_budget_is_not_reset[1-40-1]",
+        "reason": "RepairAgent legacy environment is not installed"
+      },
+      {
+        "test": "test_native_continuous_budget_is_not_reset[3-40-3]",
+        "reason": "RepairAgent legacy environment is not installed"
+      },
+      {
+        "test": "test_native_continuous_budget_is_not_reset[5-2-2]",
+        "reason": "RepairAgent legacy environment is not installed"
+      },
+      {
+        "test": "test_native_cli_propagates_batch_failure_and_rejects_zero_limit",
+        "reason": "RepairAgent legacy environment is not installed"
+      }
+    ],
+    "artifact": "../tmp/linux-check-cleanai/summary.json",
+    "provenance": "provenance.json",
+    "image": "brief-linux-check:2",
+    "network": "disabled",
+    "external_model_requests": 0
+  },
+  "resolved_external_blockers": {
+    "reinfix_corpus": {
+      "official_page": "https://sites.google.com/view/repairingredients",
+      "official_artifact": "https://figshare.com/s/cd5687faae182abff95c",
+      "response": "HTTP 202, x-amzn-waf-action: challenge",
+      "human_action": "Download using a browser, place the original CSV in project/, provide path and embedding model",
+      "evidence": "../tmp/reinfix-figshare-headers.txt",
+      "status": "RESOLVED",
+      "resolution": "AdsPower API, dedicated macOS profile, official browser-authorized downloads",
+      "artifact": "../tmp/reinfix-official/provenance.json"
+    }
+  },
+  "formal_static_recheck": {
+    "artifact": "../tmp/cleanai/csv-formal-static-recheck/summary.json",
+    "candidates": 3,
+    "all_purity_checks": "PASS",
+    "accepted": 0,
+    "new_model_requests": 0,
+    "cached_historical_review": true,
+    "remaining_rejection": "Missing critical requirements r2, r3, r4"
+  },
+  "reinfix_official_input": {
+    "status": "PASS",
+    "rows": 97889,
+    "usable_embedding_rows": 97402,
+    "repeated_header_rows": 487,
+    "embedding_dimensions": {
+      "3072": 97402
+    },
+    "bytes": 6939187102,
+    "sha256": "6047d54eed93d7c6f8ffd6a3f6afe6185be2f7f5733652c7cac8d0ae9977b3c1",
+    "artifact": "experiments/artifacts/reinfix-official-input.json"
+  },
+  "reinfix_rag_readiness": {
+    "status": "PASS",
+    "synthetic": true,
+    "scope": "Full original corpus load and Flask retrieval endpoint with a recorded vector; no live embeddings or repair effectiveness",
+    "external_provider_requests": 0,
+    "corpus_rows_loaded": 97402,
+    "embedding_dimension": 3072,
+    "startup_seconds": 457.14700037497096,
+    "seconds": 470.9727118748706,
+    "http_status": 200,
+    "returned_results": 1,
+    "scores": [
+      1.0
+    ],
+    "invalid_query_status": 400,
+    "source": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/plan-repair/ReInFix/src/rag_search_server.py",
+    "artifact": "../tmp/reinfix-official/rag-readiness.json"
+  },
+  "linux_previous_rag_components": {
+    "scope": "Current-source Linux public components; no full backend/Defects4J or live repair reproduction",
+    "passed_distinct_tests": 57,
+    "skipped": 6,
+    "skipped_tests": [
+      {
+        "test": "tests.test_native_repairagent.test_native_success_saves_history_then_stops",
+        "reason": "RepairAgent legacy environment is not installed"
+      },
+      {
+        "test": "tests.test_native_repairagent.test_native_history_uses_executed_command_format_and_prices",
+        "reason": "RepairAgent legacy environment is not installed"
+      },
+      {
+        "test": "tests.test_native_repairagent.test_native_continuous_budget_is_not_reset[1-40-1]",
+        "reason": "RepairAgent legacy environment is not installed"
+      },
+      {
+        "test": "tests.test_native_repairagent.test_native_continuous_budget_is_not_reset[3-40-3]",
+        "reason": "RepairAgent legacy environment is not installed"
+      },
+      {
+        "test": "tests.test_native_repairagent.test_native_continuous_budget_is_not_reset[5-2-2]",
+        "reason": "RepairAgent legacy environment is not installed"
+      },
+      {
+        "test": "tests.test_native_repairagent.test_native_cli_propagates_batch_failure_and_rejects_zero_limit",
+        "reason": "RepairAgent legacy environment is not installed"
+      }
+    ],
+    "failures": 0,
+    "errors": 0,
+    "runs": [
+      {
+        "artifact": "components.xml",
+        "tests": 63,
+        "errors": 0,
+        "failures": 0,
+        "skipped": 7
+      },
+      {
+        "artifact": "components-junit.xml",
+        "tests": 1,
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0
+      }
+    ],
+    "fixture_correction": "Copy Defects4J JUnit fixture into /project/tmp and replay its initially skipped test",
+    "resolved_fixture_skips": 1,
+    "image": "brief-linux-check:2",
+    "network": "disabled",
+    "external_model_requests": 0,
+    "provenance": "provenance.json",
+    "passed": 57,
+    "artifact": "../tmp/linux-check-corpus/summary.json"
+  },
+  "previous_array_clone_preparation": {
+    "total": 10,
+    "pass": 10,
+    "unknown": 0,
+    "status": "GRAPH_PREPARATION_PASS",
+    "source_unchanged": true,
+    "analysis_jar_unchanged": true,
+    "preparation_gate_passed": true,
+    "gate_verified_against_current_source": false,
+    "artifact": "../tmp/development-validation-v10/preparation-results.json",
+    "selected_semantics_unknown_defects": 9,
+    "expectations_resolved": 0,
+    "expectations_unknown": 30,
+    "peak_java_tree_rss_kib_sampled": 2935120,
+    "rss_sampling_seconds": 0.25,
+    "scope": "Graph construction only; selected unresolved calls and unavailable test mappings still block full contracts",
+    "results": [
+      {
+        "bug_id": "Chart-2",
+        "status": "PASS",
+        "nodes": 1920,
+        "edges": 3265,
+        "unresolved_calls_in_slice": 10,
+        "expectations_resolved": 0,
+        "expectations_unknown": 12
+      },
+      {
+        "bug_id": "Csv-11",
+        "status": "PASS",
+        "nodes": 1876,
+        "edges": 5121,
+        "unresolved_calls_in_slice": 0,
+        "expectations_resolved": 0,
+        "expectations_unknown": 0
+      },
+      {
+        "bug_id": "Codec-1",
+        "status": "PASS",
+        "nodes": 6594,
+        "edges": 21813,
+        "unresolved_calls_in_slice": 2,
+        "expectations_resolved": 0,
+        "expectations_unknown": 5
+      },
+      {
+        "bug_id": "JacksonXml-3",
+        "status": "PASS",
+        "nodes": 1197,
+        "edges": 3117,
+        "unresolved_calls_in_slice": 13,
+        "expectations_resolved": 0,
+        "expectations_unknown": 2
+      },
+      {
+        "bug_id": "JxPath-20",
+        "status": "PASS",
+        "nodes": 7926,
+        "edges": 21187,
+        "unresolved_calls_in_slice": 31,
+        "expectations_resolved": 0,
+        "expectations_unknown": 0
+      },
+      {
+        "bug_id": "Mockito-11",
+        "status": "PASS",
+        "nodes": 4357,
+        "edges": 7217,
+        "unresolved_calls_in_slice": 133,
+        "expectations_resolved": 0,
+        "expectations_unknown": 2
+      },
+      {
+        "bug_id": "Math-54",
+        "status": "PASS",
+        "nodes": 4235,
+        "edges": 33986,
+        "unresolved_calls_in_slice": 1,
+        "expectations_resolved": 0,
+        "expectations_unknown": 4
+      },
+      {
+        "bug_id": "Collections-25",
+        "status": "PASS",
+        "nodes": 775,
+        "edges": 1250,
+        "unresolved_calls_in_slice": 17,
+        "expectations_resolved": 0,
+        "expectations_unknown": 4
+      },
+      {
+        "bug_id": "Compress-16",
+        "status": "PASS",
+        "nodes": 2289,
+        "edges": 6461,
+        "unresolved_calls_in_slice": 6,
+        "expectations_resolved": 0,
+        "expectations_unknown": 1
+      },
+      {
+        "bug_id": "Closure-37",
+        "status": "PASS",
+        "nodes": 18038,
+        "edges": 35288,
+        "unresolved_calls_in_slice": 134,
+        "expectations_resolved": 0,
+        "expectations_unknown": 0
+      }
+    ]
+  },
+  "formal_contract_diagnostic": {
+    "artifact": "../tmp/cleanai/development-specs-v14/diagnostic-summary.json",
+    "planned": 10,
+    "completed": 10,
+    "accepted": 0,
+    "embedding_requests": 0,
+    "results": [
+      {
+        "bug_id": "Csv-11",
+        "success": false,
+        "attempts_used": 3,
+        "failure_reason": "GENERATION_OR_VALIDATION_ERROR",
+        "artifact_dir": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/development-specs-v14/Csv-11/spec/Csv-11/99aa5926591f44dcbb32aeb6644ec9f0",
+        "chat_requests": 5,
+        "embedding_requests": 0,
+        "actual_cost_usd": 0.09144750000000001,
+        "accounted_cost_usd": 0.09144750000000001,
+        "rejected_check_counts": {
+          "evidence_review:FAIL": 9,
+          "requirement_coverage:FAIL": 2,
+          "purity:UNKNOWN": 1
+        }
+      },
+      {
+        "bug_id": "Chart-2",
+        "success": false,
+        "attempts_used": 3,
+        "failure_reason": "GENERATION_OR_VALIDATION_ERROR",
+        "artifact_dir": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/development-specs-v14/Chart-2/spec/Chart-2/abcc49339462444cba2c16d5574a8ff9",
+        "chat_requests": 4,
+        "embedding_requests": 0,
+        "actual_cost_usd": 0.12049499999999991,
+        "accounted_cost_usd": 0.12049499999999991,
+        "rejected_check_counts": {
+          "dependency_semantics:UNKNOWN": 1,
+          "test_mapping:UNKNOWN": 12,
+          "subset_syntax:FAIL": 6,
+          "purity:UNKNOWN": 4,
+          "evidence_review:FAIL": 14
+        }
+      },
+      {
+        "bug_id": "Codec-1",
+        "success": false,
+        "attempts_used": 3,
+        "failure_reason": "GENERATION_OR_VALIDATION_ERROR",
+        "artifact_dir": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/development-specs-v14/Codec-1/spec/Codec-1/02ef17cc90054c8db420160351705770",
+        "chat_requests": 5,
+        "embedding_requests": 0,
+        "actual_cost_usd": 0.1413725,
+        "accounted_cost_usd": 0.1413725,
+        "rejected_check_counts": {
+          "dependency_semantics:UNKNOWN": 2,
+          "test_mapping:UNKNOWN": 10,
+          "purity:UNKNOWN": 30,
+          "subset_syntax:FAIL": 2,
+          "symbols:FAIL": 1
+        }
+      },
+      {
+        "bug_id": "Mockito-11",
+        "success": false,
+        "attempts_used": 3,
+        "failure_reason": "EXHAUSTED_REJECTS",
+        "artifact_dir": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/development-specs-v14/Mockito-11/spec/Mockito-11/19d8184204894a40b6cffc1e9ef82b45",
+        "chat_requests": 6,
+        "embedding_requests": 0,
+        "actual_cost_usd": 0.1493224999999999,
+        "accounted_cost_usd": 0.1493224999999999,
+        "rejected_check_counts": {
+          "dependency_semantics:UNKNOWN": 3,
+          "test_mapping:UNKNOWN": 6,
+          "evidence_references:FAIL": 1,
+          "subset_syntax:FAIL": 1,
+          "jml_syntax_types:FAIL": 4,
+          "test_expectation:UNKNOWN": 4,
+          "purity:UNKNOWN": 2,
+          "evidence_review:FAIL": 2,
+          "requirement_coverage:FAIL": 1
+        }
+      },
+      {
+        "bug_id": "JacksonXml-3",
+        "success": false,
+        "attempts_used": 3,
+        "failure_reason": "EXHAUSTED_REJECTS",
+        "artifact_dir": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/development-specs-v14/JacksonXml-3/spec/JacksonXml-3/e63285d3506441a6a6b99cbb153b1591",
+        "chat_requests": 6,
+        "embedding_requests": 0,
+        "actual_cost_usd": 0.16790625000000003,
+        "accounted_cost_usd": 0.16790625000000003,
+        "rejected_check_counts": {
+          "dependency_semantics:UNKNOWN": 3,
+          "test_mapping:UNKNOWN": 6,
+          "jml_syntax_types:FAIL": 10,
+          "symbols:FAIL": 8,
+          "test_expectation:UNKNOWN": 14,
+          "evidence_review:FAIL": 14,
+          "purity:UNKNOWN": 2,
+          "requirement_coverage:FAIL": 1
+        }
+      },
+      {
+        "bug_id": "JxPath-20",
+        "success": false,
+        "attempts_used": 3,
+        "failure_reason": "EXHAUSTED_REJECTS",
+        "artifact_dir": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/development-specs-v14/JxPath-20/spec/JxPath-20/67f485c0064f4e1abbf43fb5f3449e41",
+        "chat_requests": 4,
+        "embedding_requests": 0,
+        "actual_cost_usd": 0.09050124999999998,
+        "accounted_cost_usd": 0.09050124999999998,
+        "rejected_check_counts": {
+          "dependency_semantics:UNKNOWN": 1,
+          "evidence_references:FAIL": 1,
+          "symbols:FAIL": 3,
+          "evidence_review:FAIL": 3
+        }
+      },
+      {
+        "bug_id": "Math-54",
+        "success": false,
+        "attempts_used": 3,
+        "failure_reason": "EXHAUSTED_REJECTS",
+        "artifact_dir": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/development-specs-v14/Math-54/spec/Math-54/a48e85a7cacf4638bb0ab4eac78e8c5b",
+        "chat_requests": 6,
+        "embedding_requests": 0,
+        "actual_cost_usd": 0.10825374999999993,
+        "accounted_cost_usd": 0.10825374999999993,
+        "rejected_check_counts": {
+          "dependency_semantics:UNKNOWN": 3,
+          "test_mapping:UNKNOWN": 12,
+          "symbols:FAIL": 6,
+          "purity:UNKNOWN": 5,
+          "evidence_review:FAIL": 13,
+          "purity:FAIL": 2,
+          "requirement_coverage:FAIL": 1
+        }
+      },
+      {
+        "bug_id": "Compress-16",
+        "success": false,
+        "attempts_used": 3,
+        "failure_reason": "EXHAUSTED_REJECTS",
+        "artifact_dir": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/development-specs-v14/Compress-16/spec/Compress-16/9cc0c5a79757416e97ff1d8c54fb4771",
+        "chat_requests": 6,
+        "embedding_requests": 0,
+        "actual_cost_usd": 0.10112125000000005,
+        "accounted_cost_usd": 0.10112125000000005,
+        "rejected_check_counts": {
+          "dependency_semantics:UNKNOWN": 3,
+          "test_mapping:UNKNOWN": 3,
+          "purity:UNKNOWN": 8,
+          "evidence_review:FAIL": 16,
+          "requirement_coverage:FAIL": 2
+        }
+      },
+      {
+        "bug_id": "Collections-25",
+        "success": false,
+        "attempts_used": 3,
+        "failure_reason": "EXHAUSTED_REJECTS",
+        "artifact_dir": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/development-specs-v14/Collections-25/spec/Collections-25/5b5cbb86ac754be19f21d55c371a604c",
+        "chat_requests": 6,
+        "embedding_requests": 0,
+        "actual_cost_usd": 0.13901124999999992,
+        "accounted_cost_usd": 0.13901124999999992,
+        "rejected_check_counts": {
+          "dependency_semantics:UNKNOWN": 3,
+          "test_mapping:UNKNOWN": 12,
+          "jml_syntax_types:FAIL": 18,
+          "symbols:UNKNOWN": 24,
+          "symbols:FAIL": 6,
+          "evidence_review:FAIL": 30,
+          "requirement_coverage:FAIL": 3
+        }
+      },
+      {
+        "bug_id": "Closure-37",
+        "success": false,
+        "attempts_used": 3,
+        "failure_reason": "EXHAUSTED_REJECTS",
+        "artifact_dir": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/development-specs-v14/Closure-37/spec/Closure-37/b892d1253b044e1ca327d2b5f699d4d3",
+        "chat_requests": 5,
+        "embedding_requests": 0,
+        "actual_cost_usd": 0.16300375,
+        "accounted_cost_usd": 0.16300375,
+        "rejected_check_counts": {
+          "dependency_semantics:UNKNOWN": 2,
+          "symbols:FAIL": 4,
+          "purity:UNKNOWN": 8,
+          "evidence_review:FAIL": 7,
+          "requirement_coverage:FAIL": 1
+        }
+      }
+    ],
+    "scope": "Ten preregistered development defects; contract generation/validation diagnostics only; no repair effectiveness claim",
+    "actual_cost_usd": 1.2724349999999998,
+    "chat_requests": 53,
+    "source_unchanged": true
+  },
+  "accepted_real_model_contracts_scope": "Current-source smoke has one accepted formal contract; separate ten-defect generation diagnostic accepted zero.",
+  "repair_development_jobs": 8,
+  "provider_usage_provenance": {
+    "mapped_requests": 361,
+    "campaign_request_attempts": 361,
+    "chat_successes": 350,
+    "historical_unknown_usage_reservations": 7
+  },
+  "superseded_smoke": {
+    "artifact": "../tmp/cleanai/reinfix-bm25-smoke-v4/",
+    "status": "SUPERSEDED_DEVELOPMENT_DIAGNOSTIC",
+    "reason": "Source fingerprint changed and plausible path serialization was subsequently corrected; excluded from current smoke summary"
+  },
+  "pilot": {
+    "status": "INCOMPLETE_INTERRUPTED",
+    "planned_bugs": 20,
+    "planned_jobs": 80,
+    "completed_jobs": 36,
+    "backends": [
+      "repairagent"
+    ],
+    "conditions": [
+      "baseline",
+      "natural",
+      "natural_dependencies",
+      "formal"
+    ],
+    "repetitions": 1,
+    "artifact": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/pilot-repairagent-v1",
+    "configuration": "experiments/configs/cleanai-llm-only-pilot.json",
+    "config_hash": "1a576cbfcda21d99938f2f2aef78c5696c179831068affdf1bce5c9fab795aec",
+    "source_digest": "39e33f4d9b5a739c3ec392353c4360358e2cd7bac1975a177d741b3ab6c6b644",
+    "job_timeout_seconds": 2400,
+    "repairagent_max_cycles": 40,
+    "budget_usd": 200,
+    "scope": "Exploratory preregistered pilot; no confirmatory effectiveness claim; all failures remain in denominator",
+    "recorded_jobs": 36,
+    "additional_artifact_jobs": 1,
+    "additional_artifact_run_ids": [
+      "Time-27-repairagent-natural-0-7f934989"
+    ],
+    "stop_reason": "Runner ended without writing run-summary.json; one final backend artifact is unrecorded in results.jsonl",
+    "results_artifact": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/pilot-repairagent-v1/results.jsonl",
+    "additional_artifact": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/pilot-repairagent-v1/Time-27-repairagent-natural-0-7f934989"
+  }
+}

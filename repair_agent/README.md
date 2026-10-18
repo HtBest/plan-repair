@@ -2,6 +2,10 @@
 
 This is the main source directory for RepairAgent. See the [root README](../README.md) for full documentation on setup, usage, configuration, and result analysis.
 
+Current development caps continuous execution at the configured command budget and stops at the first patch passing the full original test suite. A batch exits nonzero if any bug fails. These corrections apply to every experimental condition; historical stopping behavior is not claimed to be reproduced.
+
+The current CleanAI development run on Csv-11 produced full-suite plausible patches in baseline, natural, and natural-with-dependencies conditions; the formal condition rejected its contracts. This single-defect diagnostic does not establish effectiveness or independent patch correctness. See the root project plan for artifacts.
+
 ## Quick Start
 
 ```bash

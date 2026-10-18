@@ -1,0 +1,38 @@
+{
+  "maven.tar.gz": {
+    "size_bytes": 9160848,
+    "sha256": "4b7195b6a4f5c81af4c0212677a32ee8143643401bc6e1e8412e6b06ea82beac"
+  },
+  "openjml.zip": {
+    "size_bytes": 221869158,
+    "sha256": "1d804df166268d48deb0265081f8fcab34fa661203fd1676d88cbf0acb6cbb4d"
+  },
+  "jacoco-agent.jar": {
+    "size_bytes": 303414,
+    "sha256": "47e700ccb0fdb9e27c5241353f8161938f4e53c3561dd35e063c5fe88dc3349b"
+  },
+  "jacoco-cli.jar": {
+    "size_bytes": 600668,
+    "sha256": "8f748683833d4dc4d72cea5d6b43f49344687b831e0582c97bcb9b984e3de0a3"
+  },
+  "major.zip": {
+    "size_bytes": 7290569,
+    "sha256": "cf75de0b09fb3f7c4972a3a383bc0a070d0d9d14a284fc6640fe3771f1f4bea4"
+  },
+  "joern-cli.zip": {
+    "size_bytes": 1723535015,
+    "sha256": "8cb7fb1805b0c0ab2b6d229d1376008109ca42d4e47f3dc4dd26dd8196a16c26"
+  },
+  "defects4j-repos-v3.zip": {
+    "size_bytes": 631727844,
+    "sha256": "d7386b2f0fd0cfbb3e170daa0c73c24f022f8d4991339c55181d91d67d92a6b3"
+  },
+  "defects4j-gradle-dists-v3.zip": {
+    "size_bytes": 76334895,
+    "sha256": "2ac17f3a57e47bf05e0f2e01aecb0d1b9147033554eeb7998480eb1b7fa6d4fd"
+  },
+  "defects4j-gradle-deps-v3.zip": {
+    "size_bytes": 45094176,
+    "sha256": "d94100d316e56ef510c44050706a2bea7594d12cc4c7357d36b35e6bb1536545"
+  }
+}

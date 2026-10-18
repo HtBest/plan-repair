@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import List, Optional
+import os
 
 import openai
 from openai import Model
@@ -40,6 +41,12 @@ class ApiManager(metaclass=Singleton):
 
         model = model[:-3] if model.endswith("-v2") else model
         model = resolve_pricing_model(model)
+
+        if model == os.environ.get('FORMAL_SPEC_BUDGET_MODEL'):
+            self.total_prompt_tokens += prompt_tokens
+            self.total_completion_tokens += completion_tokens
+            self.total_cost += (prompt_tokens*float(os.environ['FORMAL_SPEC_INPUT_PRICE'])+completion_tokens*float(os.environ['FORMAL_SPEC_OUTPUT_PRICE']))/1_000_000
+            return
 
         if model not in ALL_MODELS:
             logger.warn(f"Unknown model '{model}' for cost tracking, skipping cost.")

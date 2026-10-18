@@ -785,6 +785,8 @@ def _resolve_max_cycles(hyperparams_file: str, max_cycles: int | None) -> int:
     from autogpt.config.hyperparams_loader import load_hyperparams
 
     if max_cycles is not None:
+        if isinstance(max_cycles, bool) or not isinstance(max_cycles, int) or max_cycles < 1:
+            raise ValueError("max_cycles must be a positive integer")
         return max_cycles
     return load_hyperparams(hyperparams_file)["commands_limit"]
 
@@ -996,6 +998,8 @@ def execute_run(
     ok_count = sum(1 for _, _, s in results if s == "OK")
     console.print(f"  {ok_count}/{len(results)} bugs completed successfully.")
     console.print(f"  Results saved to: {exp_dir}")
+    if ok_count != len(results):
+        sys.exit(1)
 
 
 # ---------------------------------------------------------------------------
@@ -1099,7 +1103,7 @@ def cli(ctx):
 @click.option("--model", default="gpt-4o-mini", help="LLM model name")
 @click.option("--temperature", default=0.0, type=float, help="LLM temperature (0.0–2.0)")
 @click.option("--hyperparams", default=None, help="Hyperparams JSON file path")
-@click.option("--max-cycles", default=None, type=int, help="Max agent cycles per bug (default: hyperparams commands_limit)")
+@click.option("--max-cycles", default=None, type=click.IntRange(min=1), help="Max agent cycles per bug (default: hyperparams commands_limit)")
 @click.option(
     "--spec-max-attempts",
     default=None,

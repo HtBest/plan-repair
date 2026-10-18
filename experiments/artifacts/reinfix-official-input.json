@@ -1,0 +1,49 @@
+{
+  "official_project_page": "https://sites.google.com/view/repairingredients",
+  "official_artifact": "https://figshare.com/s/cd5687faae182abff95c",
+  "dataset_license": "CC BY 4.0",
+  "code": {
+    "file": "ReInFix.zip",
+    "file_id": 54931034,
+    "bytes": 1606289,
+    "sha256": "519475f775a0269d2ebf80b33f8f4a45712f9ec8f11cfa11df393c95f691e321",
+    "zip_integrity": null,
+    "archive_entries": 384
+  },
+  "corpus": {
+    "file": "embedded_cause_97k.csv",
+    "file_id": 54930875,
+    "expected_bytes": 6939187102,
+    "download_status": "COMPLETE",
+    "bytes": 6939187102,
+    "sha256": "6047d54eed93d7c6f8ffd6a3f6afe6185be2f7f5733652c7cac8d0ae9977b3c1",
+    "etag": "\"a43ba597893ad0acf010d357eacf74dc-67\"",
+    "seconds": 730.2857543749269,
+    "method": "AdsPower macOS browser-authorized S3 range downloads",
+    "source": "https://figshare.com/s/cd5687faae182abff95c",
+    "validation_status": "PASS",
+    "validation_artifact": "corpus-validation.json",
+    "rows": 97889,
+    "usable_embedding_rows": 97402,
+    "repeated_header_rows": 487
+  },
+  "embedding": {
+    "model": "text-embedding-3-large",
+    "model_evidence": "ReInFix.zip:src/rag_search_server.py",
+    "dimension": 3072,
+    "dimension_evidence": "Full CSV validation: all 97,402 usable vectors have dimension 3072"
+  },
+  "download_provenance": "../../../tmp/reinfix-official/provenance.json",
+  "rag_readiness": {
+    "status": "PASS",
+    "synthetic": true,
+    "scope": "Full original corpus load and Flask retrieval endpoint with a recorded vector; no live embeddings or repair effectiveness",
+    "external_provider_requests": 0,
+    "corpus_rows_loaded": 97402,
+    "embedding_dimension": 3072,
+    "startup_seconds": 457.14700037497096,
+    "http_status": 200,
+    "invalid_query_status": 400,
+    "artifact": "../../../tmp/reinfix-official/rag-readiness.json"
+  }
+}

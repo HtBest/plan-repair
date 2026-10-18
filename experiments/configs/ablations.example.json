@@ -1,0 +1,14 @@
+{
+  "model": "",
+  "budget_usd": null,
+  "prices_per_million": {"input": null, "output": null},
+  "max_total_tokens_per_job": 350000,
+  "job_timeout_seconds": 2400,
+  "repetitions": 3,
+  "conditions": ["formal", "formal_no_dependencies", "formal_no_review", "formal_no_expectations"],
+  "backends": ["repairagent", "reinfix"],
+  "commands": {
+    "repairagent": ["python", "-m", "formal_spec.experiments.launcher", "--backend", "repairagent", "--bug", "{bug_id}", "--variant", "{variant}", "--condition", "{condition}", "--model", "{model}", "--run-dir", "{run_dir}", "--result-file", "{result_file}"],
+    "reinfix": ["python", "-m", "formal_spec.experiments.launcher", "--backend", "reinfix", "--bug", "{bug_id}", "--variant", "{variant}", "--condition", "{condition}", "--model", "{model}", "--run-dir", "{run_dir}", "--result-file", "{result_file}"]
+  }
+}

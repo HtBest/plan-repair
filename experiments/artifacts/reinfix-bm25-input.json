@@ -1,0 +1,12 @@
+{
+  "backend": "sqlite-fts5-bm25-v1",
+  "corpus_sha256": "6047d54eed93d7c6f8ffd6a3f6afe6185be2f7f5733652c7cac8d0ae9977b3c1",
+  "corpus_bytes": 6939187102,
+  "rows": 97402,
+  "repeated_headers_skipped": 487,
+  "indexed_field": "combined",
+  "sqlite_version": "3.51.2",
+  "seconds": 41.58695762511343,
+  "index_sha256": "23f1332b4315fa413927fbf75dc52d8cdb7644f770be87919624c1f3e33d2776",
+  "index_bytes": 325328896
+}

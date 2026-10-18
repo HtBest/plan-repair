@@ -474,7 +474,17 @@ def build_spec_inputs(
         "model": model,
         "workspace": workspace,
         "max_attempts": attempts,
+        "mode": os.environ.get("FORMAL_SPEC_MODE") or _spec_mode_from_file(hyperparams_file),
     }
+
+
+def _spec_mode_from_file(hyperparams_file=None):
+    path = Path(hyperparams_file) if hyperparams_file else hyperparams_path()
+    try:
+        data = json.loads(path.read_text())
+        return data.get("spec_control", {}).get("mode", "natural")
+    except (OSError, ValueError):
+        return "natural"
 
 
 def run_spec_for_dataset_bug(

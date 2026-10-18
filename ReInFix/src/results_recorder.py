@@ -34,6 +34,18 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def append_bug_result(record: dict[str, Any]) -> str:
+    """Write RepairAgent's JSONL schema without importing its agent runtime."""
+    exp_dir = current_experiment_dir()
+    os.makedirs(exp_dir, exist_ok=True)
+    path = os.path.join(exp_dir, "bug_results.jsonl")
+    record.setdefault("recorded_at", _utc_now())
+    record.setdefault("experiment", os.path.basename(exp_dir))
+    with open(path, "a", encoding="utf-8") as handle:
+        handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+    return path
+
+
 def _spec_fields(spec_result: dict[str, Any]) -> dict[str, Any]:
     if spec_result.get("skipped"):
         return {
@@ -102,9 +114,9 @@ def record_spec_failed(
     exp_dir = current_experiment_dir()
     patch_repairagent_experiment_hooks(exp_dir)
 
-    from autogpt.bug_log_metrics import extract_plan_localization_metrics, extract_spec_log_metrics
-    from autogpt.bug_results_recorder import append_bug_result
-    from autogpt.spec_failure_recorder import record_spec_failure
+    from autogpt.bug_log_metrics import extract_spec_log_metrics
+    from autogpt.plan_localization_metrics import extract_plan_localization_metrics
+    from spec.spec_failure_recorder import record_spec_failure
 
     record_spec_failure(project, bug_index, spec_result)
     record = {
@@ -175,9 +187,9 @@ def record_bug_run(
     exp_dir = current_experiment_dir()
     patch_repairagent_experiment_hooks(exp_dir)
 
-    from autogpt.bug_log_metrics import extract_plan_localization_metrics, extract_spec_log_metrics
+    from autogpt.bug_log_metrics import extract_spec_log_metrics
+    from autogpt.plan_localization_metrics import extract_plan_localization_metrics
 
-    from autogpt.bug_results_recorder import append_bug_result
 
     injection = injection_prompt_artifacts or {}
     spec_skipped = bool(spec_result.get("skipped"))

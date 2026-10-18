@@ -1,0 +1,937 @@
+{
+  "schema_version": "1.0",
+  "seed": 621,
+  "source_revision": "549e689df93040fe1ec1702dbd7aef46f4c148e6",
+  "eligible_catalog_count": 679,
+  "conditions": [
+    "baseline",
+    "natural",
+    "natural_dependencies",
+    "formal"
+  ],
+  "backends": [
+    "repairagent",
+    "reinfix"
+  ],
+  "repetitions": 3,
+  "datasets": {
+    "development": [
+      {
+        "bug_id": "Chart-2",
+        "project": "Chart",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Csv-11",
+        "project": "Csv",
+        "variant": "sf",
+        "failure_type": "exception",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Codec-1",
+        "project": "Codec",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "JacksonXml-3",
+        "project": "JacksonXml",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "JxPath-20",
+        "project": "JxPath",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Mockito-11",
+        "project": "Mockito",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Math-54",
+        "project": "Math",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Collections-25",
+        "project": "Collections",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Compress-16",
+        "project": "Compress",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Closure-37",
+        "project": "Closure",
+        "variant": "mf",
+        "failure_type": "exception",
+        "documentation": "missing"
+      }
+    ],
+    "pilot": [
+      {
+        "bug_id": "Gson-5",
+        "project": "Gson",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Time-6",
+        "project": "Time",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Gson-4",
+        "project": "Gson",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Codec-8",
+        "project": "Codec",
+        "variant": "mf",
+        "failure_type": "exception",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "JacksonDatabind-77",
+        "project": "JacksonDatabind",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Jsoup-18",
+        "project": "Jsoup",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Collections-26",
+        "project": "Collections",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Compress-21",
+        "project": "Compress",
+        "variant": "sf",
+        "failure_type": "exception",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Cli-30",
+        "project": "Cli",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Time-27",
+        "project": "Time",
+        "variant": "sf",
+        "failure_type": "exception",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Math-49",
+        "project": "Math",
+        "variant": "mf",
+        "failure_type": "exception",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Lang-30",
+        "project": "Lang",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Mockito-36",
+        "project": "Mockito",
+        "variant": "sf",
+        "failure_type": "exception",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Closure-57",
+        "project": "Closure",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Lang-35",
+        "project": "Lang",
+        "variant": "mf",
+        "failure_type": "exception",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Mockito-28",
+        "project": "Mockito",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Closure-8",
+        "project": "Closure",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Closure-133",
+        "project": "Closure",
+        "variant": "sf",
+        "failure_type": "exception",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Compress-20",
+        "project": "Compress",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Mockito-26",
+        "project": "Mockito",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      }
+    ],
+    "formal": [
+      {
+        "bug_id": "JacksonCore-3",
+        "project": "JacksonCore",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Math-41",
+        "project": "Math",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Csv-5",
+        "project": "Csv",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "JxPath-1",
+        "project": "JxPath",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Csv-8",
+        "project": "Csv",
+        "variant": "mf",
+        "failure_type": "exception",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Cli-35",
+        "project": "Cli",
+        "variant": "sf",
+        "failure_type": "exception",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Codec-9",
+        "project": "Codec",
+        "variant": "sf",
+        "failure_type": "exception",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Chart-3",
+        "project": "Chart",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Math-90",
+        "project": "Math",
+        "variant": "sf",
+        "failure_type": "exception",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Jsoup-34",
+        "project": "Jsoup",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Lang-14",
+        "project": "Lang",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Closure-106",
+        "project": "Closure",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "JacksonCore-19",
+        "project": "JacksonCore",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Lang-58",
+        "project": "Lang",
+        "variant": "sf",
+        "failure_type": "exception",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Jsoup-90",
+        "project": "Jsoup",
+        "variant": "sf",
+        "failure_type": "exception",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Time-14",
+        "project": "Time",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Mockito-35",
+        "project": "Mockito",
+        "variant": "mf",
+        "failure_type": "exception",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Cli-32",
+        "project": "Cli",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "JacksonDatabind-28",
+        "project": "JacksonDatabind",
+        "variant": "sf",
+        "failure_type": "exception",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "JacksonDatabind-22",
+        "project": "JacksonDatabind",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Codec-3",
+        "project": "Codec",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Cli-18",
+        "project": "Cli",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Lang-44",
+        "project": "Lang",
+        "variant": "sf",
+        "failure_type": "exception",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Time-12",
+        "project": "Time",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "JacksonDatabind-57",
+        "project": "JacksonDatabind",
+        "variant": "sf",
+        "failure_type": "exception",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "JacksonDatabind-111",
+        "project": "JacksonDatabind",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Math-5",
+        "project": "Math",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Cli-23",
+        "project": "Cli",
+        "variant": "sf",
+        "failure_type": "exception",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Time-25",
+        "project": "Time",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Codec-4",
+        "project": "Codec",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "JxPath-12",
+        "project": "JxPath",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Lang-59",
+        "project": "Lang",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Math-62",
+        "project": "Math",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Jsoup-60",
+        "project": "Jsoup",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Compress-14",
+        "project": "Compress",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Jsoup-2",
+        "project": "Jsoup",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Compress-45",
+        "project": "Compress",
+        "variant": "sf",
+        "failure_type": "exception",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Closure-171",
+        "project": "Closure",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Mockito-6",
+        "project": "Mockito",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Mockito-4",
+        "project": "Mockito",
+        "variant": "mf",
+        "failure_type": "exception",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Cli-11",
+        "project": "Cli",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Mockito-2",
+        "project": "Mockito",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Lang-60",
+        "project": "Lang",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Mockito-29",
+        "project": "Mockito",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Compress-43",
+        "project": "Compress",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "JacksonCore-12",
+        "project": "JacksonCore",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Gson-14",
+        "project": "Gson",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Chart-14",
+        "project": "Chart",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Mockito-7",
+        "project": "Mockito",
+        "variant": "sf",
+        "failure_type": "exception",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "JacksonCore-11",
+        "project": "JacksonCore",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "JxPath-17",
+        "project": "JxPath",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "JacksonDatabind-46",
+        "project": "JacksonDatabind",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Closure-19",
+        "project": "Closure",
+        "variant": "sf",
+        "failure_type": "exception",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Csv-6",
+        "project": "Csv",
+        "variant": "sf",
+        "failure_type": "exception",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Chart-4",
+        "project": "Chart",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Csv-15",
+        "project": "Csv",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Gson-17",
+        "project": "Gson",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Closure-14",
+        "project": "Closure",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "JacksonXml-5",
+        "project": "JacksonXml",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Math-19",
+        "project": "Math",
+        "variant": "sf",
+        "failure_type": "exception",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Jsoup-65",
+        "project": "Jsoup",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Lang-1",
+        "project": "Lang",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Math-38",
+        "project": "Math",
+        "variant": "sf",
+        "failure_type": "exception",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "JacksonDatabind-60",
+        "project": "JacksonDatabind",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Closure-138",
+        "project": "Closure",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Closure-53",
+        "project": "Closure",
+        "variant": "sf",
+        "failure_type": "exception",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Compress-4",
+        "project": "Compress",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Csv-14",
+        "project": "Csv",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Gson-7",
+        "project": "Gson",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Chart-5",
+        "project": "Chart",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Mockito-16",
+        "project": "Mockito",
+        "variant": "mf",
+        "failure_type": "exception",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Mockito-13",
+        "project": "Mockito",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Cli-2",
+        "project": "Cli",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "JacksonCore-14",
+        "project": "JacksonCore",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "JacksonXml-1",
+        "project": "JacksonXml",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Lang-62",
+        "project": "Lang",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "JxPath-14",
+        "project": "JxPath",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Csv-2",
+        "project": "Csv",
+        "variant": "sf",
+        "failure_type": "exception",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Time-7",
+        "project": "Time",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Mockito-30",
+        "project": "Mockito",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Gson-12",
+        "project": "Gson",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Closure-24",
+        "project": "Closure",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Codec-6",
+        "project": "Codec",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "JacksonDatabind-65",
+        "project": "JacksonDatabind",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Time-2",
+        "project": "Time",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Jsoup-64",
+        "project": "Jsoup",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Compress-27",
+        "project": "Compress",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Math-46",
+        "project": "Math",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Math-94",
+        "project": "Math",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "JacksonCore-7",
+        "project": "JacksonCore",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "JacksonDatabind-37",
+        "project": "JacksonDatabind",
+        "variant": "sf",
+        "failure_type": "exception",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "JxPath-10",
+        "project": "JxPath",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Mockito-20",
+        "project": "Mockito",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Chart-21",
+        "project": "Chart",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Jsoup-83",
+        "project": "Jsoup",
+        "variant": "mf",
+        "failure_type": "assertion",
+        "documentation": "missing"
+      },
+      {
+        "bug_id": "Cli-26",
+        "project": "Cli",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "JacksonDatabind-50",
+        "project": "JacksonDatabind",
+        "variant": "sf",
+        "failure_type": "exception",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Mockito-1",
+        "project": "Mockito",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Math-89",
+        "project": "Math",
+        "variant": "sf",
+        "failure_type": "exception",
+        "documentation": "present"
+      },
+      {
+        "bug_id": "Math-72",
+        "project": "Math",
+        "variant": "sf",
+        "failure_type": "assertion",
+        "documentation": "present"
+      }
+    ]
+  },
+  "selection_policy": "Project/variant/failure/documentation stratified round robin; failures retained in denominator",
+  "manifest_hash": "aae6fffdf7ed9699fb18d31a8a8f28e3ed562758171e42415347eeab168de519"
+}

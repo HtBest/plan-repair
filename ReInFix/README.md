@@ -1,13 +1,22 @@
 # ReInFix + RepairAgent Spec
 
 ReInFix repair pipeline with the **same behavioral spec** (generate + verify) as `repair_agent/`.
-RepairAgent batch jobs are unchanged; use this directory for the ReInFix backend only.
+Use this directory for the ReInFix backend; shared modes and current backend control-flow corrections are documented in the root README.
+
+Current formal-spec development replaces the duplicated generators with aliases to
+the shared `formal_spec` package. Both SF and MF pipeline entry points now dispatch
+through the common mode interface. Use separate Python environments for RepairAgent
+and ReInFix because their OpenAI SDK requirements differ. The controlled experiment
+launcher prepares isolated Joern/RAG services and validation workspaces; it requires
+the original retrieval corpus, a specified model and an explicit spending limit.
+See the [current setup and validation status](../README.md) and
+[project plan](../PROJECT_PLAN.md). RepairAgent has completed a live Csv-11 development comparison. The official ReInFix corpus has now been downloaded and checked: 97,402 usable 3072-dimensional vectors; the original loader omits 487 repeated header rows. The official code specifies `text-embedding-3-large`. The live comparison is pending CleanAI embedding-service authentication (HTTP 503, `provider_authentication_required`) and its published embedding price. See [input provenance](../experiments/artifacts/reinfix-official-input.json).
 
 ## Architecture
 
 | Step | What | Status |
 |------|------|--------|
-| **1** | Local `src/spec/` (copied from RepairAgent) | Done |
+| **1** | `src/spec/` aliases shared implementation | Component checks passed |
 | **2** | Thin adapter: dataset → `generate_spec` + bootstrap + verify | Done (see below) |
 | **3** | Wire spec into Joern ReAct / patch prompts + baseline/spec mode switch | Done |
 
@@ -35,7 +44,7 @@ from spec_integration.spec_adapter import run_spec_for_dataset_bug
 - `repair_agent/` sibling with full `defects4j/{buggy-lines,buggy-methods,framework}`
 - Set `REPAIRAGENT_SRC` (or `REPAIRAGENT_ROOT`) if not at `../repair_agent`
 - `OPENAI_API_KEY` (and `OPENAI_API_BASE_URL` for Bedrock)
-- Shared venv: `repair_agent/venv` (recommended)
+- ReInFix venv: `../.venv-reinfix`; shared `formal_spec` package on `PYTHONPATH`
 
 ### Environment variables
 
@@ -219,4 +228,6 @@ Summarize uses the same script as RepairAgent (compatible schema; includes `"bac
 | `src/results_recorder.py` | `bug_results.jsonl` (uses RepairAgent metrics helpers) |
 | `run_reinfix_batch.sh` | Shell entry |
 
-Multi-function (`react_mf_gen_patch.py`) is not wired yet; use single-function dataset for spec runs.
+Multi-function mode is available through `src/reinfix_mf_pipeline.py`; its live
+effectiveness still needs verification. The shared experiment launcher selects the
+SF/MF entry point from the preregistered dataset variant.

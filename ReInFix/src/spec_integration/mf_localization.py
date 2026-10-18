@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,7 @@ from spec_integration.spec_adapter import (
     parse_bug_id,
     resolve_test_results,
     should_use_d4j_info,
+    _spec_mode_from_file,
 )
 
 logger = logging.getLogger(__name__)
@@ -147,4 +149,5 @@ def build_spec_inputs_mf(
         "model": model,
         "workspace": workspace,
         "max_attempts": attempts,
+        "mode": os.environ.get("FORMAL_SPEC_MODE") or _spec_mode_from_file(hyperparams_file),
     }

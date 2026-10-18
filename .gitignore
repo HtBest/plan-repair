@@ -121,6 +121,10 @@ celerybeat.pid
 
 # Environments
 .venv
+.venv-backends/
+.venv-reinfix/
+experiments/runs/
+experiments/review-packets/
 env/
 venv/
 ENV/

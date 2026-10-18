@@ -27,7 +27,7 @@ from autogpt.app.utils import (
 )
 from autogpt.commands import COMMAND_CATEGORIES
 from autogpt.config import AIConfig, Config, ConfigBuilder, check_openai_api_key
-from autogpt.config.hyperparams_loader import EXIT_SPEC_FAILED
+from autogpt.config.hyperparams_loader import EXIT_SPEC_FAILED, EXIT_BUDGET_EXHAUSTED
 from autogpt.experiment_metrics import record_bug_run_metrics
 from autogpt.llm.api_manager import ApiManager
 from autogpt.logs import logger
@@ -261,6 +261,9 @@ def run_interaction_loop(
     cycle_budget = cycles_remaining = _get_cycle_budget(
         config.continuous_mode, config.continuous_limit
     )
+    if config.continuous_mode:
+        cycle_budget = cycles_remaining = min(cycle_budget, agent.hyperparams["commands_limit"])
+        agent.hyperparams["commands_limit"] = int(cycle_budget)
     spinner = Spinner("Thinking...", plain_output=config.plain_output)
 
     def graceful_agent_interrupt(signum: int, frame: Optional[FrameType]) -> None:
@@ -317,21 +320,12 @@ def run_interaction_loop(
         ##################
         # Get user input #
         ##################
-        if cycles_remaining == 1:  # Last cycle
+        if cycles_remaining == 1 and not config.continuous_mode:  # Interactive authorization only
             new_cycles_remaining = None
-            if config.continuous_mode:
-                user_feedback = UserFeedback.AUTHORIZE
-                user_input = ""
-                logger.typewriter_log(
-                    "CONTINUOUS MODE: ",
-                    Fore.MAGENTA,
-                    f"Auto-authorising next {cycle_budget} cycles.",
-                )
-            else:
-                user_feedback, user_input, new_cycles_remaining = get_user_feedback(
-                    config,
-                    ai_config,
-                )
+            user_feedback, user_input, new_cycles_remaining = get_user_feedback(
+                config,
+                ai_config,
+            )
 
             if user_feedback == UserFeedback.AUTHORIZE:
                 if new_cycles_remaining is not None:
@@ -380,6 +374,12 @@ def run_interaction_loop(
             logger.typewriter_log("SYSTEM: ", Fore.YELLOW, "Unable to execute command")
 
         _display_cycle_cost_summary()
+
+    if config.continuous_mode:
+        agent._stop_run(
+            f"Command budget exhausted: executed {cycle_count} cycles (limit: {cycle_budget}).",
+            EXIT_BUDGET_EXHAUSTED,
+        )
 
 
 def update_user(

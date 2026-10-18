@@ -1,6 +1,7 @@
 import tiktoken
 from cpgqls_client import CPGQLSClient
 import requests
+import os
 from langchain.tools import StructuredTool
 from datetime import datetime
 
@@ -42,7 +43,7 @@ def identify_variable(input_string: str) -> str:
     variable_name, file_name = input_string.split(',')
     variable_name = variable_name.strip()
     file_name = file_name.strip()
-    query = f'cpg.identifier.name("{variable_name}").filter(_.location.filename.matches(".*{file_name}.*")).map(n=>List(n.code, n.typeFullName, n.start.dump)).take(3).l'
+    query = f'cpg.identifier.name("{variable_name}").filter(_.location.filename.matches(".*{file_name}.*")).map(n=>List(n.code, n.typeFullName, n.method.start.content.l)).take(3).l'
     print(query)
     result = client.execute(query)
     return result['stdout']
@@ -76,7 +77,7 @@ def find_method_in_file(input_string: str) -> str:
     query = (
         f'cpg.method.name("{method_name}")'
         f'.filter(_.location.filename.matches(".*{file_name}"))'
-        f'.map(m => (m.location.filename, m.start.dump))'
+        f'.map(m => (m.location.filename, m.start.content.l))'
         f'.l'
     )
     print(query)
@@ -214,7 +215,7 @@ def example_patch_search(input_string: str) -> str:
     @return: The most similar fix pattern, including BuggyCode, FixedCode, RootCause
 
     """
-    url = "http://localhost:5000/search"
+    url = os.environ.get("REINFIX_RAG_URL", "http://localhost:5000/search")
     data = {
         "query": input_string,
         "n": 1,
@@ -227,9 +228,13 @@ def example_patch_search(input_string: str) -> str:
     time_difference = end_time - start_time
     print(f"Time cost for retrieving: {time_difference}")
     close_proj(proj_name=proj_name_gl)
-    if "'similarity'" in str(response.json()):
+    response.raise_for_status()
+    if any('similarity' in row or 'bm25_score' in row for row in response.json()):
         print("example found")
-        with open("/home/apr/output/searched_example.txt", "a", encoding="utf-8") as f:
+        from pathlib import Path
+        output = Path(os.environ.get('FORMAL_SPEC_OUTPUT', 'output'))
+        output.mkdir(parents=True, exist_ok=True)
+        with (output / 'searched_example.txt').open('a', encoding='utf-8') as f:
             f.write(proj_name_gl + "\n")
 
     return response.json()
@@ -266,5 +271,3 @@ identify_class_tool = StructuredTool.from_function(identify_class)
 get_imports_tool = StructuredTool.from_function(get_imports)
 close_proj_tool = StructuredTool.from_function(close_proj)
 example_patch_search_tool = StructuredTool.from_function(example_patch_search)
-
-

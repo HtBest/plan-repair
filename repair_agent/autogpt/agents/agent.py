@@ -204,6 +204,8 @@ class Agent(BaseAgent):
             if command_name in ("write_fix", "write_range", "try_fixes") and " 0 failing test" in str(command_result):
                 patch_data = command_args.get("changes_dicts", command_args.get("fixes_list", command_args))
                 self._save_plausible_patch(patch_data, source=command_name)
+                self.history.add("user", result, "action_result")
+                self._stop_run("A patch passed the full original test suite; stopping repair.", 0)
 
         # Check if there's a result from the command append it to the message
         if result is None:
@@ -344,6 +346,7 @@ class Agent(BaseAgent):
                             if " 0 failing test" in exec_result:
                                 logger.info("Plausible mutant patch found: 0 failing tests")
                                 self._save_plausible_patch(m, source="mutant")
+                                self._stop_run("A mutant patch passed the full original test suite; stopping repair.", 0)
                 except Exception as e:
                     logger.warn(f"Error loading/processing mutants response: {e}")
 

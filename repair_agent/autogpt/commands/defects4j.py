@@ -236,6 +236,19 @@ def run_defects4j_tests(project_name: str, bug_index:int, agent: Agent):
                 with open(os.path.join(agent.config.workspace_path, folder_name+"_test.txt"), "w") as testrf:
                     testrf.write(result.stdout)
                 fail_report = extract_fail_report(project_name, bug_index, agent)
+                if ' 0 failing test' in fail_report and os.environ.get('FORMAL_SPEC_RESULT_FILE'):
+                    # Capture actual files before undo_changes restores them. The
+                    # command arguments may have been transformed or aggregated.
+                    from pathlib import Path
+                    from uuid import uuid4
+                    checkout=Path(agent.config.workspace_path)/folder_name
+                    source=subprocess.run(['defects4j','export','-p','dir.src.classes'],cwd=checkout,capture_output=True,text=True,timeout=30)
+                    if source.returncode==0:
+                        patch=subprocess.run(['git','diff','--',source.stdout.strip()],cwd=checkout,capture_output=True,text=True,timeout=30)
+                        if patch.returncode==0 and patch.stdout:
+                            output=Path(os.environ['FORMAL_SPEC_RESULT_FILE']).parent/'native-plausible'
+                            output.mkdir(parents=True,exist_ok=True)
+                            (output/(uuid4().hex+'.patch')).write_text(patch.stdout)
                 undo_changes(project_name, bug_index, agent)
                 return fail_report
         else:

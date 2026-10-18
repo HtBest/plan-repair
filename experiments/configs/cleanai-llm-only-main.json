@@ -1,0 +1,87 @@
+{
+  "model": "gpt-6.1-sol",
+  "embedding_model": "",
+  "rag_corpus": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/reinfix-official/embedded_cause_97k.csv",
+  "freeze_file": "",
+  "development_gate_file": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/development-validation-v15/preparation-results.json",
+  "budget_usd": "unlimited",
+  "prices_per_million": {
+    "input": 1.25,
+    "output": 5.0
+  },
+  "max_total_tokens_per_job": 1000000,
+  "job_timeout_seconds": 2400,
+  "repetitions": 3,
+  "conditions": [
+    "baseline",
+    "natural",
+    "natural_dependencies",
+    "formal"
+  ],
+  "backends": [
+    "repairagent",
+    "reinfix"
+  ],
+  "commands": {
+    "repairagent": [
+      "python",
+      "-m",
+      "formal_spec.experiments.launcher",
+      "--backend",
+      "repairagent",
+      "--bug",
+      "{bug_id}",
+      "--variant",
+      "{variant}",
+      "--condition",
+      "{condition}",
+      "--model",
+      "{model}",
+      "--run-dir",
+      "{run_dir}",
+      "--result-file",
+      "{result_file}"
+    ],
+    "reinfix": [
+      "python",
+      "-m",
+      "formal_spec.experiments.launcher",
+      "--backend",
+      "reinfix",
+      "--bug",
+      "{bug_id}",
+      "--variant",
+      "{variant}",
+      "--condition",
+      "{condition}",
+      "--model",
+      "{model}",
+      "--run-dir",
+      "{run_dir}",
+      "--result-file",
+      "{result_file}"
+    ]
+  },
+  "provider": {
+    "name": "cleanai",
+    "base_url": "https://api.cleanai.vip/v1",
+    "api_key_env": "CLEANAI_API_KEY",
+    "service_tier": "standard",
+    "request_timeout_seconds": 180,
+    "supports_embeddings": false,
+    "output_reservation_floor": 128000,
+    "output_bound_source": "https://developers.openai.com/api/docs/models/gpt-6.1-sol (128000 max output); request cap ignored by relay in live probe",
+    "supports_stop_sequences": false,
+    "max_completions_per_request": 1
+  },
+  "campaign_budget_usd": "unlimited",
+  "campaign_ledger": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/cleanai/campaign-budget.sqlite3",
+  "price_source": "https://cleanai.vip/api/pricing",
+  "price_accounting": "Conservative input rate includes cache-write premium; cache discounts are not deducted",
+  "retrieval_backend": "bm25",
+  "bm25_index": "/Users/tao/Desktop/UMass/26T2/COMPSCI621/project/tmp/reinfix-official/bm25-v1.sqlite3",
+  "corpus_sha256": "6047d54eed93d7c6f8ffd6a3f6afe6185be2f7f5733652c7cac8d0ae9977b3c1",
+  "retrieval_note": "Local FTS5 BM25 on original combined text; all conditions share retrieval; distinct configuration from official embedding retrieval",
+  "bm25_index_sha256": "23f1332b4315fa413927fbf75dc52d8cdb7644f770be87919624c1f3e33d2776",
+  "max_parallel_jobs": 6
+}

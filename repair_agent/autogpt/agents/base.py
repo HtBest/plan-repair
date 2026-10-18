@@ -156,6 +156,7 @@ class BaseAgent(metaclass=ABCMeta):
             model=_spec_model,
             workspace="auto_gpt_workspace",
             max_attempts=self.spec_max_attempts,
+            mode=os.environ.get("FORMAL_SPEC_MODE") or self.hyperparams.get("spec_control", {}).get("mode", "natural"),
         )
         if _spec_result.get("success"):
             self.spec_result = _spec_result
@@ -1406,9 +1407,16 @@ please use the indicated format and produce a list, like this:
         )  # FIXME: support function calls
 
         try:
-            return self.parse_and_process_response(
+            parsed = self.parse_and_process_response(
                 llm_response, thought_process_id, prompt, instruction
             )
+            # Command execution normalizes alternate provider JSON formats and
+            # repairs argument names. Context reconstruction must read that same
+            # canonical command, or executed reads/hypotheses disappear from
+            # memory. The raw response remains in the response artifact.
+            if isinstance(parsed[2],dict) and isinstance(parsed[2].get('command'),dict):
+                self.history[-1].content = json.dumps(parsed[2],ensure_ascii=False)
+            return parsed
         except SyntaxError as e:
             logger.error(f"Response could not be parsed: {e}")
             with open("parsing_errors_responses.txt", "a") as pers:
