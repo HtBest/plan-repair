@@ -194,10 +194,10 @@ class SourceIndex:
             return tuple(enclosing_types(node))
 
         def type_variables(node):
-            variables, chain = {}, []
-            while node is not None:
-                chain.append(node)
-                node = node.parent
+            variables, chain, scope = {}, [], node
+            while scope is not None:
+                chain.append(scope)
+                scope = scope.parent
             for scope in reversed(chain):  # inner declarations shadow outer ones
                 declared = scope.child_by_field_name("type_parameters")
                 for parameter in declared.named_children if declared else []:

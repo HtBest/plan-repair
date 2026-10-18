@@ -57,6 +57,9 @@ def test_index_signatures_constructors_inner_classes_and_types(checkout):
     assert index.types["shop.Discount"].interfaces == ["shop.Pricing"]
     assert [f["name"] for f in index.types["shop.Cart"].fields] == ["items", "pricing"]
     assert index.at("Cart.java", 37, "shop.Cart$Item").name == "cents"
+    # Bounded type variables erase to their bound.
+    assert index.methods["shop.Ranking.first(java.util.List)"].bytecode_signature == "shop.Ranking.first(Ljava/util/List;)Ljava/lang/Number;"
+    assert index.methods["shop.Ranking.best(java.lang.Comparable, java.lang.Comparable)"].bytecode_signature == "shop.Ranking.best(Ljava/lang/Comparable;Ljava/lang/Comparable;)Ljava/lang/Comparable;"
 
 
 def test_failure_location_assertion_and_deepest_cause(checkout):
