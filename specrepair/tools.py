@@ -55,5 +55,8 @@ def java_analysis(request: dict, directory: Path, java: str = "java", timeout: i
                cwd=directory, timeout=timeout)
     (directory / "analysis-stderr.txt").write_text(proc.stderr)
     if proc.returncode:
-        raise RuntimeError(proc.stderr.strip().splitlines()[-1] if proc.stderr.strip() else "analysis failed")
+        # The exception message line, not the trailing stack frame.
+        lines = proc.stderr.strip().splitlines()
+        message = next((l for l in lines if "Exception" in l and not l.lstrip().startswith("at ")), lines[-1] if lines else "analysis failed")
+        raise RuntimeError(message)
     return json.loads(output_path.read_text())

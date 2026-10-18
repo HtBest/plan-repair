@@ -26,7 +26,8 @@ import java.util.*;
  * from the failure location and why it is related. Distances come from a
  * backward walk over statement-level dependence edges (data incl. heap
  * def/use, control, parameter/return, call completion); a method's distance
- * is the number of method boundaries crossed. Callers and callees of related
+ * is the number of project-method boundaries crossed (library code is free;
+ * a dependence only on a callee's normal completion costs 2). Callers and callees of related
  * methods in the call graph are reported separately with their own distance,
  * so static neighbours outside the slice remain visible.
  */
@@ -165,6 +166,9 @@ public final class Analyzer {
         Statement to = bucket.removeFirst();
         if (distance.get(to) != current) continue;  // stale entry
         for (Statement from : graph.predecessors(to)) {
+          // WALA's synthetic root calls every entrypoint (including the extra
+          // coverage roots); its call edges are artefacts, not dependencies.
+          if (from.getNode().getMethod().getDeclaringClass().getName().toString().startsWith("Lcom/ibm/wala/")) continue;
           if (lineFilter && application(from.getNode())) {
             int ln = line(from);
             String owner = from.getNode().getMethod().getDeclaringClass().getName().toString().substring(1).replace('/', '.');
@@ -174,7 +178,11 @@ public final class Analyzer {
             if (ln > 0 && lines != null && !lines.contains(ln)) { pruned[0]++; continue; }
             if (ln > 0 && lines == null && !from.getNode().getMethod().isSynthetic() && executedClassesOnly) { pruned[0]++; continue; }
           }
-          int step = from.getNode().equals(to.getNode()) ? 0 : (graph.labels(from, to).equals(Collections.singleton("CALL_COMPLETION_DEP")) ? 2 : 1);
+          // Distance counts project-method boundaries: stepping into library
+          // code (JDK, test framework) is free, so a path through e.g.
+          // Double.isNaN is as near as a direct one.
+          int step = from.getNode().equals(to.getNode()) || !application(from.getNode()) ? 0
+              : (graph.labels(from, to).equals(Collections.singleton("CALL_COMPLETION_DEP")) ? 2 : 1);
           int candidate = current + step;
           if (candidate > maxDepth) continue;
           Integer known = distance.get(from);

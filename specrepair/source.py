@@ -245,11 +245,18 @@ class SourceIndex:
                 owner = ".".join(filter(None, [package] + names))
                 binary_owner = ((package + ".") if package else "") + "$".join(names)
                 signature = owner + ".<clinit>()"
-                if signature not in self.methods:
+                existing = self.methods.get(signature)
+                if existing is None:
                     method = Method(signature, binary_owner + ".<clinit>()V", "<clinit>", owner, binary_owner, str(path), n.start_point.row + 1,
                                     n.end_point.row + 1, {}, "void", ["static"], text(n), "", n, data)
+                    method.ranges = [(method.start, method.end)]
                     self.methods[signature] = method
                     self.by_bytecode[method.bytecode_signature] = method
+                else:
+                    # All static blocks of a class compile into one <clinit>.
+                    existing.ranges.append((n.start_point.row + 1, n.end_point.row + 1))
+                    existing.source += "\n" + text(n)
+                    existing.end = max(existing.end, n.end_point.row + 1)
                 continue
             if n.type not in ("method_declaration", "constructor_declaration"):
                 continue
@@ -287,9 +294,11 @@ class SourceIndex:
             self.by_bytecode[bytecode] = method
 
     def at(self, file: str, line: int, owner: str | None = None) -> Method | None:
-        """Innermost method or constructor in `file` containing `line`."""
+        """Innermost method, constructor or static initializer containing `line`."""
+        def contains(m):
+            return any(a <= line <= b for a, b in getattr(m, "ranges", [(m.start, m.end)]))
         candidates = [m for m in self.methods.values()
-                      if (m.file.endswith("/" + file) or Path(m.file).name == file) and m.start <= line <= m.end
+                      if (m.file.endswith("/" + file) or Path(m.file).name == file) and contains(m)
                       and (owner is None or m.binary_owner == owner or m.owner == owner)]
         return min(candidates, key=lambda m: m.end - m.start) if candidates else None
 

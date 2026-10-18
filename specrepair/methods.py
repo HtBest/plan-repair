@@ -122,16 +122,34 @@ def neighbourhood(co: Checkout, index: SourceIndex, trigger: str, location: dict
             raise
         graph = None
     missing = [m for m in (graph or {}).get("executed_not_in_call_graph", executed) if m in production]
-    if graph is None or missing:
-        # Reflection, serialization or generated code (e.g. CGLIB proxies) can
-        # hide executed methods from the static call graph. Root the methods
-        # the failing test actually executed and connect their unresolved
-        # dispatch conservatively.
-        request["extra_entrypoints"] = executed
-        rooted = java_analysis(request, output / "analysis-rooted", co.java)
-        rooted["rooted_because"] = "criterion not reachable statically" if graph is None else str(len(missing)) + " executed production methods absent from the static call graph"
+    if graph is not None and not missing:
+        return graph
+    # Reflection, serialization or generated code (e.g. CGLIB proxies) can
+    # hide executed methods from the static call graph. Root the methods the
+    # failing test actually executed and connect their unresolved dispatch
+    # conservatively.
+    request["extra_entrypoints"] = executed
+    because = "criterion not reachable statically" if graph is None else str(len(missing)) + " executed production methods absent from the static call graph"
+    frames = [location] + [{"method": f["method"], "line": f["line"]} for f in location.get("frames", [])[1:]]
+    for depth, frame in enumerate(frames):
+        method = index.methods.get(frame["method"])
+        if method is None:
+            continue
+        request["criterion"] = {"method": method.bytecode_signature, "line": frame["line"], "kind": location["kind"] if depth == 0 else "exception"}
+        try:
+            rooted = java_analysis(request, output / ("analysis-rooted" + ("" if depth == 0 else "-frame" + str(depth))), co.java)
+        except RuntimeError as exc:
+            # A frame with no analyzable statement (e.g. a method only called
+            # from generated proxy code) moves to the next outer frame.
+            if "NO_CRITERION_STATEMENT" in str(exc):
+                continue
+            raise
+        rooted["rooted_because"] = because
+        if depth:
+            rooted["criterion_frame"] = {"depth": depth, "method": frame["method"], "line": frame["line"],
+                                         "note": "inner frames had no analyzable statement; started from an outer frame of the same stack"}
         return rooted
-    return graph
+    raise RuntimeError("NO_CRITERION_STATEMENT in every frame of the failing stack")
 
 
 def select(index: SourceIndex, test_roots: list[str], locations: list[dict], graphs: list[dict], executed: set[str], limits: Limits) -> list[Selected]:
@@ -144,7 +162,8 @@ def select(index: SourceIndex, test_roots: list[str], locations: list[dict], gra
             return
         if not limits.include_tests and any(method.file.startswith(r) for r in test_roots):
             return
-        entry = candidates.setdefault(method.signature, {"method": method, "distance": distance, "reasons": [], "lines": set(), "value_flow": value_flow})
+        entry = candidates.setdefault(method.signature, {"method": method, "distance": distance, "reasons": [], "lines": set(), "value_flow": value_flow, "tests": set()})
+        entry["tests"].add(current_test[0])
         if distance < entry["distance"] or (distance == entry["distance"] and value_flow):
             entry["value_flow"] = value_flow if distance < entry["distance"] else entry["value_flow"] or value_flow
         entry["distance"] = min(entry["distance"], distance)
@@ -152,8 +171,10 @@ def select(index: SourceIndex, test_roots: list[str], locations: list[dict], gra
             entry["reasons"].append(reason)
         entry["lines"].update(l for l in lines if l and l > 0)
 
+    current_test = [""]
     for location, graph in zip(locations, graphs):
         test = location.get("trigger", "")
+        current_test[0] = test
         add(location["bytecode"], 0, "failure location (" + location["kind"] + " " + location["exception"] + ") in " + test, [location["line"]])
         for frame in location.get("frames", [])[1:]:
             method = index.methods.get(frame["method"])
@@ -175,7 +196,9 @@ def select(index: SourceIndex, test_roots: list[str], locations: list[dict], gra
     # Nearer first; at equal distance, methods whose values (data, heap,
     # control, parameters, returns) reach the failure before methods related
     # only through a call's completion or the call graph.
-    order = lambda e: (e["distance"], not e["value_flow"], -len(e["reasons"]), e["method"].signature)
+    # Then methods related to more of the failing tests (each test's
+    # neighbourhood is computed independently).
+    order = lambda e: (e["distance"], not e["value_flow"], -len(e["tests"]), -len(e["reasons"]), e["method"].signature)
     executed_group.sort(key=order)
     static_group.sort(key=order)
     reserved = min(len(static_group), int(round(limits.max_methods * limits.unexecuted_share)))
@@ -183,11 +206,14 @@ def select(index: SourceIndex, test_roots: list[str], locations: list[dict], gra
     take_static = min(len(static_group), limits.max_methods - take_executed)
     chosen = executed_group[:take_executed] + static_group[:take_static]
     select.ranked = [(e["method"].signature, e["distance"], e["method"].bytecode_signature in executed, e["value_flow"]) for e in sorted(executed_group + static_group, key=order)]
+    select.order = order
     result = []
     for rank, entry in enumerate(sorted(chosen, key=order), 1):
         m = entry["method"]
         executed_flag = m.bytecode_signature in executed
         reasons = entry["reasons"] + (["executed by the failing test(s)"] if executed_flag else ["not executed by the failing test(s); statically related"])
+        if len(locations) > 1:
+            reasons.append("related to " + str(len(entry["tests"])) + " of " + str(len(locations)) + " failing tests")
         result.append(Selected(m.signature, m.bytecode_signature, index.relative(m.file), sorted(entry["lines"]), executed_flag, entry["distance"], rank, reasons))
     return result
 

@@ -40,6 +40,9 @@ for summary in sorted(out.glob("*/summary.json")):
             (truth.add(method.signature) if method else outside.append(parts[0] + ":" + parts[1]))
         picked = {s["method"]: s for s in selection["selected"]}
         hits = sorted((picked[m]["rank"], m, picked[m]["executed"], picked[m]["distance"]) for m in truth if m in picked)
+        ranked = [c["method"] for c in selection.get("candidates", {}).get("top", [])]
+        positions = [ranked.index(m) + 1 for m in truth if m in ranked]
+        row.update(candidate_rank=min(positions) if positions else None, candidates_total=selection.get("candidates", {}).get("total"))
         row.update(truth_methods=sorted(truth), truth_outside_methods=outside,
                    hit=bool(hits), best_rank=hits[0][0] if hits else None, hit_executed=hits[0][2] if hits else None,
                    hit_distance=hits[0][3] if hits else None,
@@ -48,8 +51,9 @@ for summary in sorted(out.glob("*/summary.json")):
 summary = {"bugs": len(rows), "prepared": sum(r["status"] == "PASS" for r in rows),
            "truth_selected": sum(bool(r.get("hit")) for r in rows),
            "truth_in_top3": sum(bool(r.get("best_rank") and r["best_rank"] <= 3) for r in rows),
+           "truth_in_candidates_top": {k: sum(bool(r.get("candidate_rank") and r["candidate_rank"] <= k) for r in rows) for k in (5, 12, 20, 30, 60)},
            "rows": rows, "note": "Ground truth used for evaluation only."}
 save(out / "step1-evaluation.json", summary)
 print(json.dumps({k: v for k, v in summary.items() if k != "rows"}))
 for r in rows:
-    print(r["bug_id"], r["status"], "hit" if r.get("hit") else "MISS", r.get("best_rank"), r.get("hit_executed"), r.get("selected"), (r.get("error") or "")[:120])
+    print(r["bug_id"], r["status"], "hit" if r.get("hit") else "MISS", r.get("best_rank"), "cand", r.get("candidate_rank"), "/", r.get("candidates_total"), r.get("selected"), (r.get("error") or "")[:120])
