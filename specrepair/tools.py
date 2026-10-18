@@ -1,0 +1,59 @@
+"""Small shared helpers: bounded subprocesses, tool locations, JSON output."""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import uuid
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+WORK = ROOT.parent / "tmp"   # caches, checkouts and tools live outside the Git tree
+
+
+def tool_path(name: str) -> Path:
+    defaults = {
+        "analysis_jar": ROOT / "java-analysis/target/java-analysis-0.1.0.jar",
+        "wala_exclusions": ROOT / "java-analysis/src/main/resources/library-exclusions.txt",
+        "jacoco_agent": WORK / "tools/jacoco-agent.jar",
+        "jacoco_cli": WORK / "tools/jacoco-cli.jar",
+        "defects4j": WORK / "defects4j/framework/bin/defects4j",
+    }
+    return Path(os.environ.get("SPECREPAIR_" + name.upper(), str(defaults[name]))).resolve()
+
+
+def run(argv: list[str], *, cwd: Path, env: dict | None = None, timeout: int = 600) -> subprocess.CompletedProcess:
+    """Run with a timeout; on timeout kill the whole process group."""
+    process = subprocess.Popen(argv, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+    try:
+        stdout, stderr = process.communicate(timeout=timeout)
+    except BaseException:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        process.communicate()
+        raise
+    return subprocess.CompletedProcess(argv, process.returncode, stdout, stderr)
+
+
+def save(path: Path, value: Any):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pending = path.with_name(path.name + "." + uuid.uuid4().hex + ".pending")
+    pending.write_text(json.dumps(value, ensure_ascii=False, indent=2, default=str) + "\n")
+    pending.replace(path)
+
+
+def java_analysis(request: dict, directory: Path, java: str = "java", timeout: int = 600) -> dict:
+    """Run the WALA bridge; keep input, output and logs under `directory`."""
+    directory.mkdir(parents=True, exist_ok=True)
+    request_path, output_path = directory / "analysis-request.json", directory / "analysis-output.json"
+    save(request_path, request)
+    proc = run([java, os.environ.get("SPECREPAIR_HEAP", "-Xmx6g"), "-jar", str(tool_path("analysis_jar")), str(request_path), str(output_path)],
+               cwd=directory, timeout=timeout)
+    (directory / "analysis-stderr.txt").write_text(proc.stderr)
+    if proc.returncode:
+        raise RuntimeError(proc.stderr.strip().splitlines()[-1] if proc.stderr.strip() else "analysis failed")
+    return json.loads(output_path.read_text())

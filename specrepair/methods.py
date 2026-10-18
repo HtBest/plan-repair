@@ -1,0 +1,226 @@
+"""Step 1 — identify methods relevant to a failing test.
+
+Starting point: the failing assertion or the innermost project frame of the
+thrown exception (deepest ``Caused by``). It is where the failure is observed,
+not an assumed bug location. From there the WALA bridge walks backward data
+(incl. heap), control, parameter/return and call-completion dependencies and
+reports each project method's distance in method boundaries. Call-graph
+callers/callees of related methods are added with their own distance.
+
+Selection splits candidates into those the failing tests executed (JaCoCo
+coverage, plus stack frames) and those that are only statically related, ranks
+each group by distance, and fills a method budget with a reserved share for
+unexecuted ones. Every selected method carries the reasons it was included.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+import os
+from pathlib import Path
+import re
+from typing import Any
+
+from .defects4j import Checkout, run_trigger, stack_frames
+from .harness import harness
+from .source import SourceIndex
+from .tools import java_analysis, save, tool_path
+
+TEST_FRAMEWORK = ("junit.", "org.junit.", "org.hamcrest.", "sun.", "java.", "jdk.", "org.apache.tools.ant.")
+ASSERTION_ERRORS = re.compile(r"(AssertionFailedError|AssertionError|ComparisonFailure|junit\.framework\.\w*Error)")
+
+
+@dataclass
+class Limits:
+    max_depth: int = 4                 # method boundaries crossed from the failure location
+    max_methods: int = 12              # selected methods per bug
+    unexecuted_share: float = 0.25     # budget reserved for statically related, unexecuted methods
+    max_statements: int = 400000       # analysis bound on reached SDG statements
+    include_tests: bool = False        # test-code methods are context, not repair targets
+
+    @classmethod
+    def from_env(cls) -> "Limits":
+        values = {}
+        for name, kind in (("max_depth", int), ("max_methods", int), ("unexecuted_share", float), ("max_statements", int)):
+            raw = os.environ.get("SPECREPAIR_" + name.upper())
+            if raw:
+                values[name] = kind(raw)
+        return cls(**values)
+
+
+@dataclass
+class Selected:
+    method: str                        # source signature
+    bytecode: str
+    file: str
+    lines: list[int]
+    executed: bool
+    distance: int
+    rank: int
+    reasons: list[str] = field(default_factory=list)
+
+
+def failure_location(trace: str, index: SourceIndex, test_roots: list[str]) -> dict[str, Any]:
+    """Where the failing test observes the failure.
+
+    Assertion failures: the assertion statement in test code (the checked value
+    is what depends on the program). Exceptions: the innermost frame in project
+    production code, falling back to the innermost project frame.
+    """
+    frames = stack_frames(trace)
+    if not frames:
+        raise ValueError("NO_STACK_TRACE")
+    lines = [l for l in trace.strip().splitlines() if l.strip()]
+    # Defects4J `failing_tests`: "--- Class::test" then the exception line.
+    header = next((l for l in lines if not l.startswith("---")), "")
+    exception = header.split(":", 1)[0].strip()
+    assertion = bool(ASSERTION_ERRORS.search(header))
+    first_line = header
+    in_tests = lambda m: any(m.file.startswith(root) for root in test_roots)
+    project = []
+    for owner, name, file, line in frames:
+        if owner.startswith(TEST_FRAMEWORK):
+            continue
+        method = index.at(file, line, owner)
+        if method is not None:
+            project.append((method, line))
+    if not project:
+        raise ValueError("NO_PROJECT_FRAME")
+    if assertion:
+        method, line = project[0]
+        return {"kind": "assertion", "exception": exception, "method": method.signature, "bytecode": method.bytecode_signature,
+                "file": method.file, "line": line, "message": first_line}
+    production = [(m, l) for m, l in project if not in_tests(m)]
+    method, line = (production or project)[0]
+    return {"kind": "exception", "exception": exception, "method": method.signature, "bytecode": method.bytecode_signature,
+            "file": method.file, "line": line, "message": first_line,
+            "frames": [{"method": m.signature, "line": l} for m, l in project]}
+
+
+def neighbourhood(co: Checkout, index: SourceIndex, trigger: str, location: dict, executed: list[str], output: Path, limits: Limits) -> dict:
+    """WALA dependency neighbourhood of one failing test's failure location."""
+    test_class, test_name = trigger.split("::")
+    roots, entry = harness(index, test_class, test_name, co.classpath, output, str(Path(co.java).with_name("javac")))
+    request = {"operation": "neighbourhood", "classpath": os.pathsep.join([roots] + co.classpath), "entrypoints": [entry],
+               "criterion": {"method": location["bytecode"], "line": location["line"], "kind": location["kind"]}, "exclusions": str(tool_path("wala_exclusions")),
+               "limits": {"max_depth": limits.max_depth, "max_statements": limits.max_statements}}
+    try:
+        return java_analysis(request, output / "analysis", co.java)
+    except RuntimeError as exc:
+        if "NO_CRITERION_STATEMENT" not in str(exc) or not executed:
+            raise
+        # Reflection or generated code (e.g. CGLIB proxies) can hide executed
+        # methods from the call graph; root what the test actually executed.
+        request["extra_entrypoints"] = executed
+        return java_analysis(request, output / "analysis-rooted", co.java)
+
+
+def select(index: SourceIndex, test_roots: list[str], locations: list[dict], graphs: list[dict], executed: set[str], limits: Limits) -> list[Selected]:
+    """Merge per-test neighbourhoods and fill the method budget."""
+    candidates: dict[str, dict] = {}
+
+    def add(bytecode: str, distance: int, reason: str, lines=(), value_flow: bool = True):
+        method = index.by_bytecode.get(bytecode)
+        if method is None:
+            return
+        if not limits.include_tests and any(method.file.startswith(r) for r in test_roots):
+            return
+        entry = candidates.setdefault(method.signature, {"method": method, "distance": distance, "reasons": [], "lines": set(), "value_flow": value_flow})
+        if distance < entry["distance"] or (distance == entry["distance"] and value_flow):
+            entry["value_flow"] = value_flow if distance < entry["distance"] else entry["value_flow"] or value_flow
+        entry["distance"] = min(entry["distance"], distance)
+        if reason not in entry["reasons"]:
+            entry["reasons"].append(reason)
+        entry["lines"].update(l for l in lines if l and l > 0)
+
+    for location, graph in zip(locations, graphs):
+        test = location.get("trigger", "")
+        add(location["bytecode"], 0, "failure location (" + location["kind"] + " " + location["exception"] + ") in " + test, [location["line"]])
+        for frame in location.get("frames", [])[1:]:
+            method = index.methods.get(frame["method"])
+            if method is not None:
+                add(method.bytecode_signature, 1, "on the failing stack of " + test, [frame["line"]])
+        for record in graph.get("methods", []):
+            relations = [r for r in record.get("relations", []) if r != "failure_location"]
+            how = "/".join(relations) or "intra-method"
+            origin = record.get("reached_from")
+            reason = "backward " + how + " dependency" + (" via " + short(origin, index) if origin else "") + ", distance " + str(record["distance"])
+            add(record["method"], record["distance"], reason, record.get("lines", []), record.get("reached_by") not in ("call_completion",))
+        for record in graph.get("call_neighbours", []):
+            relation = ", ".join(sorted(short_relation(r, index) for r in record.get("relations", [])))
+            add(record["method"], record["distance"], "call-graph neighbour: " + relation + ", distance " + str(record["distance"]), value_flow=False)
+
+    executed_group, static_group = [], []
+    for signature, entry in candidates.items():
+        (executed_group if entry["method"].bytecode_signature in executed else static_group).append(entry)
+    # Nearer first; at equal distance, methods whose values (data, heap,
+    # control, parameters, returns) reach the failure before methods related
+    # only through a call's completion or the call graph.
+    order = lambda e: (e["distance"], not e["value_flow"], -len(e["reasons"]), e["method"].signature)
+    executed_group.sort(key=order)
+    static_group.sort(key=order)
+    reserved = min(len(static_group), int(round(limits.max_methods * limits.unexecuted_share)))
+    take_executed = min(len(executed_group), limits.max_methods - reserved)
+    take_static = min(len(static_group), limits.max_methods - take_executed)
+    chosen = executed_group[:take_executed] + static_group[:take_static]
+    result = []
+    for rank, entry in enumerate(sorted(chosen, key=order), 1):
+        m = entry["method"]
+        executed_flag = m.bytecode_signature in executed
+        reasons = entry["reasons"] + (["executed by the failing test(s)"] if executed_flag else ["not executed by the failing test(s); statically related"])
+        result.append(Selected(m.signature, m.bytecode_signature, index.relative(m.file), sorted(entry["lines"]), executed_flag, entry["distance"], rank, reasons))
+    return result
+
+
+def short(bytecode: str, index: SourceIndex) -> str:
+    method = index.by_bytecode.get(bytecode)
+    return method.signature if method else bytecode
+
+
+def short_relation(relation: str, index: SourceIndex) -> str:
+    kind, _, anchor = relation.partition(":")
+    return kind.replace("_", " ") + " " + short(anchor, index)
+
+
+def identify(co: Checkout, output: Path, limits: Limits | None = None) -> dict:
+    """Run Step 1 for every trigger test; write `methods.json`."""
+    limits = limits or Limits.from_env()
+    index = SourceIndex(co.roots)
+    test_roots = [str(co.test_root)]
+    locations, graphs, executed, per_test = [], [], set(), []
+    for number, trigger in enumerate(co.triggers):
+        directory = output / ("test-" + str(number))
+        run_info = run_trigger(co, trigger, directory)
+        co.failures[trigger] = run_info["stacktrace"]
+        record = {"trigger": trigger, "coverage_status": run_info["coverage_status"]}
+        try:
+            location = failure_location(run_info["stacktrace"], index, test_roots)
+            location["trigger"] = trigger
+            # Stack frames executed even when JaCoCo saw no probe in them.
+            frames = {index.methods[f["method"]].bytecode_signature for f in location.get("frames", []) if f["method"] in index.methods}
+            covered = set(run_info["coverage"]) | frames | {location["bytecode"]}
+            graph = neighbourhood(co, index, trigger, location, sorted(covered), directory, limits)
+            locations.append(location)
+            graphs.append(graph)
+            executed |= covered
+            record.update(status="PASS", location=location, methods_reached=len(graph.get("methods", [])),
+                          neighbours=len(graph.get("call_neighbours", [])), truncated=graph.get("truncated"))
+        except Exception as exc:
+            record.update(status="FAILED", error=str(exc)[:1500])
+        per_test.append(record)
+    selected = select(index, test_roots, locations, graphs, executed, limits) if locations else []
+    edges = []
+    keep = {s.bytecode for s in selected}
+    for graph in graphs:
+        for edge in graph.get("edges", []):
+            if edge["from"] in keep and edge["to"] in keep:
+                edges.append({"from": short(edge["from"], index), "to": short(edge["to"], index), "kind": edge["kind"],
+                              "from_line": edge["from_line"], "to_line": edge["to_line"]})
+        for call in graph.get("calls", []):
+            if call["caller"] in keep and call["callee"] in keep:
+                edges.append({"from": short(call["caller"], index), "to": short(call["callee"], index), "kind": "calls", "from_line": call["line"]})
+    unique = {tuple(sorted(e.items())): e for e in edges}
+    result = {"bug_id": co.bug_id, "status": "PASS" if selected else "FAILED", "limits": asdict(limits), "tests": per_test,
+              "selected": [asdict(s) for s in selected], "relationships": list(unique.values()),
+              "note": "Failure locations are starting points, not assumed bug locations."}
+    save(output / "methods.json", result)
+    return result

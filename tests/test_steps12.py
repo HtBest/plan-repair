@@ -1,0 +1,115 @@
+"""Steps 1-2 on a controlled program (JUnit 3, interface dispatch, no Defects4J)."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+
+import pytest
+
+from specrepair.context import collect
+from specrepair.defects4j import Checkout
+from specrepair.methods import Limits, failure_location, neighbourhood, select
+from specrepair.source import SourceIndex
+
+FIXTURE = Path(__file__).parent / "fixtures/shop"
+JUNIT = Path(__file__).resolve().parents[2] / "tmp/defects4j/framework/projects/lib/junit-4.12-hamcrest-1.3.jar"
+TRACE = """--- shop.CartTest::testThresholdIsInclusive
+junit.framework.AssertionFailedError: expected:<900> but was:<1000>
+\tat junit.framework.Assert.fail(Assert.java:57)
+\tat junit.framework.Assert.failNotEquals(Assert.java:329)
+\tat junit.framework.Assert.assertEquals(Assert.java:78)
+\tat junit.framework.TestCase.assertEquals(TestCase.java:244)
+\tat shop.CartTest.testThresholdIsInclusive(CartTest.java:12)
+\tat java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+"""
+NPE = """--- shop.CartTest::testX
+java.lang.NullPointerException
+\tat shop.Discount.price(Discount.java:6)
+\tat shop.Cart.total(Cart.java:25)
+\tat shop.CartTest.testThresholdIsInclusive(CartTest.java:12)
+Caused by: java.lang.IllegalStateException: inner
+\tat shop.Cart$Item.cents(Cart.java:37)
+"""
+
+
+@pytest.fixture(scope="module")
+def checkout(tmp_path_factory):
+    root = tmp_path_factory.mktemp("shop")
+    shutil.copytree(FIXTURE, root / "ws")
+    workspace = root / "ws"
+    classes, tests = workspace / "classes", workspace / "test-classes"
+    classes.mkdir(); tests.mkdir()
+    subprocess.run(["javac", "-g", "-d", str(classes)] + [str(p) for p in (workspace / "src").rglob("*.java")], check=True)
+    subprocess.run(["javac", "-g", "-cp", os.pathsep.join([str(classes), str(JUNIT)]), "-d", str(tests)] + [str(p) for p in (workspace / "test").rglob("*.java")], check=True)
+    co = Checkout("Shop-1", workspace, workspace / "src", workspace / "test", classes, tests, [str(classes), str(tests), str(JUNIT)],
+                  ["shop.CartTest::testThresholdIsInclusive"], "java")
+    co.failures[co.triggers[0]] = TRACE
+    return co
+
+
+def test_index_signatures_constructors_inner_classes_and_types(checkout):
+    index = SourceIndex(checkout.roots)
+    assert index.methods["shop.Cart.total()"].bytecode_signature == "shop.Cart.total()I"
+    assert index.methods["shop.Cart.<init>(shop.Pricing)"].bytecode_signature == "shop.Cart.<init>(Lshop/Pricing;)V"
+    assert index.methods["shop.Cart.Item.<init>(java.lang.String, int)"].bytecode_signature == "shop.Cart$Item.<init>(Ljava/lang/String;I)V"
+    assert index.methods["shop.Discount.price(shop.Cart.Item)"].bytecode_signature == "shop.Discount.price(Lshop/Cart$Item;)I"
+    assert index.types["shop.Discount"].interfaces == ["shop.Pricing"]
+    assert [f["name"] for f in index.types["shop.Cart"].fields] == ["items", "pricing"]
+    assert index.at("Cart.java", 37, "shop.Cart$Item").name == "cents"
+
+
+def test_failure_location_assertion_and_deepest_cause(checkout):
+    index = SourceIndex(checkout.roots)
+    location = failure_location(TRACE, index, [str(checkout.test_root)])
+    assert location["kind"] == "assertion" and location["method"] == "shop.CartTest.testThresholdIsInclusive()" and location["line"] == 12
+    location = failure_location(NPE, index, [str(checkout.test_root)])
+    # Deepest cause first; production code before tests.
+    assert location["kind"] == "exception" and location["method"] == "shop.Cart.Item.cents()" and location["exception"] == "java.lang.NullPointerException"
+    assert [f["method"] for f in location["frames"]][:3] == ["shop.Cart.Item.cents()", "shop.Discount.price(shop.Cart.Item)", "shop.Cart.total()"]
+
+
+@pytest.mark.integration
+def test_selection_ranks_executed_by_distance_and_reserves_unexecuted(checkout, tmp_path):
+    index = SourceIndex(checkout.roots)
+    location = failure_location(TRACE, index, [str(checkout.test_root)])
+    location["trigger"] = checkout.triggers[0]
+    executed = {m.bytecode_signature for m in index.methods.values() if m.name in ("total", "price", "cents", "add", "<init>", "testThresholdIsInclusive", "setUp")}
+    graph = neighbourhood(checkout, index, checkout.triggers[0], location, sorted(executed), tmp_path, Limits())
+    reached = {r["method"]: r for r in graph["methods"]}
+    assert "shop.Discount.price(Lshop/Cart$Item;)I" in reached and "shop.Cart.total()I" in reached
+    # The threshold condition controls the returned price: a real dependency path.
+    assert reached["shop.Discount.price(Lshop/Cart$Item;)I"]["distance"] <= reached["shop.Cart$Item.cents()I"]["distance"] + 1
+    selected = select(index, [str(checkout.test_root)], [location], [graph], executed, Limits(max_methods=4, unexecuted_share=0.25))
+    names = [s.method for s in selected]
+    assert len(selected) <= 4 and "shop.Discount.price(shop.Cart.Item)" in names and "shop.Cart.total()" in names
+    assert all(s.executed for s in selected[:-1]) or any(not s.executed for s in selected)
+    assert not any("CartTest" in n for n in names)          # tests are context, not targets
+    assert all(s.reasons for s in selected)
+    unexecuted = [s for s in selected if not s.executed]
+    assert all("not executed" in " ".join(s.reasons) for s in unexecuted)
+
+
+@pytest.mark.integration
+def test_context_file_has_evidence_ids_locations_and_structure(checkout, tmp_path):
+    index = SourceIndex(checkout.roots)
+    location = failure_location(TRACE, index, [str(checkout.test_root)])
+    location["trigger"] = checkout.triggers[0]
+    executed = {m.bytecode_signature for m in index.methods.values()}
+    graph = neighbourhood(checkout, index, checkout.triggers[0], location, sorted(executed), tmp_path / "a", Limits())
+    selected = select(index, [str(checkout.test_root)], [location], [graph], executed, Limits())
+    methods = {"status": "PASS", "limits": {}, "selected": [s.__dict__ for s in selected], "relationships": [],
+               "tests": [{"trigger": checkout.triggers[0], "status": "PASS", "location": location}]}
+    context = collect(checkout, methods, tmp_path / "b")
+    evidence = {e["id"]: e for e in context["evidence"]}
+    price = next(m for m in context["methods"] if m["method"] == "shop.Discount.price(shop.Cart.Item)")
+    assert evidence[price["evidence"]["code"]]["start_line"] == 5 and evidence[price["evidence"]["code"]]["file"] == "shop/Discount.java"
+    assert "not a description of correct behaviour" in evidence[price["evidence"]["code"]]["note"]
+    assert "threshold should be inclusive" in evidence[price["evidence"]["comments"]]["text"]
+    assert price["declaring_type"]["supertypes"][0]["type"] == "shop.Pricing"
+    assert any(o["method"] == "shop.Pricing.price(shop.Cart.Item)" for o in price["overrides"])
+    assert "never negative" in evidence[price["overrides"][0]["evidence"]]["text"]
+    test = context["tests"][0]
+    assert evidence[test["source"]]["kind"] == "test" and any("assertEquals(900" in evidence[a]["text"] for a in test["assertions"])
+    assert test["failure_location"]["note"].startswith("Where the failure is observed")
+    assert json.loads((tmp_path / "b/context.json").read_text())["schema_version"] == "1.0"

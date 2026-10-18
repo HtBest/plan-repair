@@ -195,3 +195,7 @@ token.txt
 
 # Claude Code
 .claude/
+
+# Backend environments and local analysis outputs
+.venv-backends/
+.venv-reinfix/
