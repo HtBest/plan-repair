@@ -116,3 +116,21 @@ def test_context_file_has_evidence_ids_locations_and_structure(checkout, tmp_pat
     assert evidence[test["source"]]["kind"] == "test" and any("assertEquals(900" in evidence[a]["text"] for a in test["assertions"])
     assert test["failure_location"]["note"].startswith("Where the failure is observed")
     assert json.loads((tmp_path / "b/context.json").read_text())["schema_version"] == "1.0"
+
+
+@pytest.mark.integration
+def test_executed_line_filter_prunes_unrun_statements(checkout, tmp_path):
+    from specrepair.defects4j import covered_lines, covered_methods
+    index = SourceIndex(checkout.roots)
+    location = failure_location(TRACE, index, [str(checkout.test_root)])
+    location["trigger"] = checkout.triggers[0]
+    # What the failing test executed: Discount.price never takes the discount branch (line 9).
+    lines = {"shop.Discount": [5, 6, 8, 11], "shop.Cart": [7, 8, 10, 14, 15, 23, 24, 25, 27], "shop.Cart$Item": [36, 37],
+             "shop.CartTest": [8, 11, 12]}
+    executed = sorted(m.bytecode_signature for m in index.methods.values() if m.name not in ("count", "label", "testNullItem"))
+    full = neighbourhood(checkout, index, checkout.triggers[0], location, executed, tmp_path / "full", Limits(executed_lines_only=False))
+    filtered = neighbourhood(checkout, index, checkout.triggers[0], location, executed, tmp_path / "filtered", Limits(), lines)
+    assert filtered["line_filter"] and filtered["pruned_statements"] > 0 and not full["line_filter"]
+    assert filtered["statements_reached"] < full["statements_reached"]
+    selected = [s.method for s in select(index, [str(checkout.test_root)], [location], [filtered], set(executed), Limits(max_methods=4))]
+    assert "shop.Discount.price(shop.Cart.Item)" in selected

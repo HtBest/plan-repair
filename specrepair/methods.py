@@ -35,12 +35,14 @@ class Limits:
     max_methods: int = 12              # selected methods per bug
     unexecuted_share: float = 0.25     # budget reserved for statically related, unexecuted methods
     max_statements: int = 400000       # analysis bound on reached SDG statements
+    heap_model: str = "allocation-site"  # or "type-field" (coarser heap locations)
+    executed_lines_only: bool = True   # follow dependencies only through lines the failing test ran
     include_tests: bool = False        # test-code methods are context, not repair targets
 
     @classmethod
     def from_env(cls) -> "Limits":
         values = {}
-        for name, kind in (("max_depth", int), ("max_methods", int), ("unexecuted_share", float), ("max_statements", int)):
+        for name, kind in (("max_depth", int), ("max_methods", int), ("unexecuted_share", float), ("max_statements", int), ("heap_model", str)):
             raw = os.environ.get("SPECREPAIR_" + name.upper())
             if raw:
                 values[name] = kind(raw)
@@ -96,22 +98,40 @@ def failure_location(trace: str, index: SourceIndex, test_roots: list[str]) -> d
             "frames": [{"method": m.signature, "line": l} for m, l in project]}
 
 
-def neighbourhood(co: Checkout, index: SourceIndex, trigger: str, location: dict, executed: list[str], output: Path, limits: Limits) -> dict:
+def neighbourhood(co: Checkout, index: SourceIndex, trigger: str, location: dict, executed: list[str], output: Path, limits: Limits,
+                  lines: dict | None = None) -> dict:
     """WALA dependency neighbourhood of one failing test's failure location."""
     test_class, test_name = trigger.split("::")
     roots, entry = harness(index, test_class, test_name, co.classpath, output, str(Path(co.java).with_name("javac")))
     request = {"operation": "neighbourhood", "classpath": os.pathsep.join([roots] + co.classpath), "entrypoints": [entry],
                "criterion": {"method": location["bytecode"], "line": location["line"], "kind": location["kind"]}, "exclusions": str(tool_path("wala_exclusions")),
-               "limits": {"max_depth": limits.max_depth, "max_statements": limits.max_statements}}
+               "limits": {"max_depth": limits.max_depth, "max_statements": limits.max_statements},
+               "heap_model": limits.heap_model, "executed": executed}
+    if limits.executed_lines_only and lines:
+        # The failure line itself must stay a seed even if JaCoCo has no probe on it.
+        merged = {k: list(v) for k, v in lines.items()}
+        owner = index.methods[location["method"]].binary_owner if location["method"] in index.methods else None
+        if owner:
+            merged.setdefault(owner, []).append(location["line"])
+        request["executed_lines"] = merged
+    production = {m.bytecode_signature for m in index.methods.values() if not m.file.startswith(str(co.test_root))}
     try:
-        return java_analysis(request, output / "analysis", co.java)
+        graph = java_analysis(request, output / "analysis", co.java)
     except RuntimeError as exc:
         if "NO_CRITERION_STATEMENT" not in str(exc) or not executed:
             raise
-        # Reflection or generated code (e.g. CGLIB proxies) can hide executed
-        # methods from the call graph; root what the test actually executed.
+        graph = None
+    missing = [m for m in (graph or {}).get("executed_not_in_call_graph", executed) if m in production]
+    if graph is None or missing:
+        # Reflection, serialization or generated code (e.g. CGLIB proxies) can
+        # hide executed methods from the static call graph. Root the methods
+        # the failing test actually executed and connect their unresolved
+        # dispatch conservatively.
         request["extra_entrypoints"] = executed
-        return java_analysis(request, output / "analysis-rooted", co.java)
+        rooted = java_analysis(request, output / "analysis-rooted", co.java)
+        rooted["rooted_because"] = "criterion not reachable statically" if graph is None else str(len(missing)) + " executed production methods absent from the static call graph"
+        return rooted
+    return graph
 
 
 def select(index: SourceIndex, test_roots: list[str], locations: list[dict], graphs: list[dict], executed: set[str], limits: Limits) -> list[Selected]:
@@ -162,6 +182,7 @@ def select(index: SourceIndex, test_roots: list[str], locations: list[dict], gra
     take_executed = min(len(executed_group), limits.max_methods - reserved)
     take_static = min(len(static_group), limits.max_methods - take_executed)
     chosen = executed_group[:take_executed] + static_group[:take_static]
+    select.ranked = [(e["method"].signature, e["distance"], e["method"].bytecode_signature in executed, e["value_flow"]) for e in sorted(executed_group + static_group, key=order)]
     result = []
     for rank, entry in enumerate(sorted(chosen, key=order), 1):
         m = entry["method"]
@@ -198,12 +219,14 @@ def identify(co: Checkout, output: Path, limits: Limits | None = None) -> dict:
             # Stack frames executed even when JaCoCo saw no probe in them.
             frames = {index.methods[f["method"]].bytecode_signature for f in location.get("frames", []) if f["method"] in index.methods}
             covered = set(run_info["coverage"]) | frames | {location["bytecode"]}
-            graph = neighbourhood(co, index, trigger, location, sorted(covered), directory, limits)
+            graph = neighbourhood(co, index, trigger, location, sorted(covered), directory, limits, run_info.get("lines"))
             locations.append(location)
             graphs.append(graph)
             executed |= covered
             record.update(status="PASS", location=location, methods_reached=len(graph.get("methods", [])),
-                          neighbours=len(graph.get("call_neighbours", [])), truncated=graph.get("truncated"))
+                          neighbours=len(graph.get("call_neighbours", [])), truncated=graph.get("truncated"),
+                          rooted=graph.get("rooted_because"), executed_not_in_call_graph=len(graph.get("executed_not_in_call_graph", [])),
+                          line_filter=graph.get("line_filter"), pruned_statements=graph.get("pruned_statements"))
         except Exception as exc:
             record.update(status="FAILED", error=str(exc)[:1500])
         per_test.append(record)
@@ -219,8 +242,10 @@ def identify(co: Checkout, output: Path, limits: Limits | None = None) -> dict:
             if call["caller"] in keep and call["callee"] in keep:
                 edges.append({"from": short(call["caller"], index), "to": short(call["callee"], index), "kind": "calls", "from_line": call["line"]})
     unique = {tuple(sorted(e.items())): e for e in edges}
+    ranked = getattr(select, "ranked", [])
     result = {"bug_id": co.bug_id, "status": "PASS" if selected else "FAILED", "limits": asdict(limits), "tests": per_test,
               "selected": [asdict(s) for s in selected], "relationships": list(unique.values()),
+              "candidates": {"total": len(ranked), "top": [{"method": m, "distance": d, "executed": x, "value_flow": v} for m, d, x, v in ranked[:60]]},
               "note": "Failure locations are starting points, not assumed bug locations."}
     save(output / "methods.json", result)
     return result

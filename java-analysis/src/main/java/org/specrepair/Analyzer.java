@@ -87,6 +87,12 @@ public final class Analyzer {
     CallGraphBuilder<InstanceKey> builder = Util.makeZeroOneCFABuilder(com.ibm.wala.classLoader.Language.JAVA, options, new AnalysisCacheImpl(), cha);
     CallGraph cg = builder.makeCallGraph(options, null);
     System.err.println("Call graph ready: " + cg.getNumberOfNodes() + " nodes");
+    // Executed project methods (from coverage) that the static call graph
+    // does not contain: a measure of reflection/generated-code blind spots.
+    Set<String> inGraph = new HashSet<>();
+    for (CGNode n : cg) if (application(n)) inGraph.add(n.getMethod().getSignature());
+    List<String> executedMissing = new ArrayList<>();
+    request.path("executed").forEach(e -> { if (!inGraph.contains(e.asText())) executedMissing.add(e.asText()); });
 
     String target = request.path("criterion").path("method").asText();
     int targetLine = request.path("criterion").path("line").asInt(-1);
@@ -98,10 +104,20 @@ public final class Analyzer {
       for (int i = 0; i < instructions.length; i++) {
         if (instructions[i] == null || (targetLine >= 0 && line(n, i) != targetLine)) continue;
         if (assertion && instructions[i] instanceof SSAAbstractInvokeInstruction && testFramework(((SSAAbstractInvokeInstruction) instructions[i]).getDeclaredTarget())) {
-          // The checked values are the assertion's arguments, not the
-          // assertion call's own completion inside the test framework.
           SSAAbstractInvokeInstruction invoke = (SSAAbstractInvokeInstruction) instructions[i];
-          for (int use = invoke.isStatic() ? 0 : 1; use < invoke.getNumberOfUses(); use++) seeds.add(new ParamCaller(n, i, invoke.getUse(use)));
+          com.ibm.wala.types.MethodReference ref = invoke.getDeclaredTarget();
+          String name = ref.getName().toString();
+          if (name.equals("fail")) {
+            // Reaching fail() is the violated expectation: what matters is
+            // the control path to it, not the message text.
+            seeds.add(new NormalStatement(n, i));
+            continue;
+          }
+          // The checked values are the assertion's arguments; a leading
+          // String message is only reporting text and is skipped.
+          int first = invoke.isStatic() ? 0 : 1;
+          if (hasMessage(ref)) first++;
+          for (int use = first; use < invoke.getNumberOfUses(); use++) seeds.add(new ParamCaller(n, i, invoke.getUse(use)));
           continue;
         }
         seeds.add(new NormalStatement(n, i));
@@ -109,9 +125,29 @@ public final class Analyzer {
     }
     if (seeds.isEmpty()) throw new IllegalArgumentException("NO_CRITERION_STATEMENT: no call-graph statement matches the failure location " + target + ":" + targetLine);
 
-    HeapDependenceGraph graph = new HeapDependenceGraph(cg, builder.getPointerAnalysis(), new TypeFieldModRef(), rooted);
+    // Heap locations: "allocation-site" uses the pointer analysis' abstract
+    // objects; "type-field" merges all instances of a concrete type (coarser,
+    // more spurious heap paths, cheaper).
+    String heap = request.path("heap_model").asText("allocation-site");
+    if (!heap.equals("allocation-site") && !heap.equals("type-field")) throw new IllegalArgumentException("Unknown heap model " + heap);
+    HeapDependenceGraph graph = new HeapDependenceGraph(cg, builder.getPointerAnalysis(),
+        heap.equals("type-field") ? new TypeFieldModRef() : new com.ibm.wala.ipa.modref.ModRef<InstanceKey>(), rooted);
     int maxDepth = request.path("limits").path("max_depth").asInt(4);
     int maxStatements = request.path("limits").path("max_statements").asInt(400000);
+
+    // Executed lines per application class (JaCoCo, of this failing test).
+    // When given, dependencies are followed only through statements whose
+    // source line was executed, approximating a dynamic slice of the run.
+    Map<String, Set<Integer>> executedLines = new HashMap<>();
+    request.path("executed_lines").fields().forEachRemaining(entry -> {
+      Set<Integer> lines = new HashSet<>();
+      entry.getValue().forEach(l -> lines.add(l.asInt()));
+      executedLines.put(entry.getKey(), lines);
+    });
+    boolean lineFilter = !executedLines.isEmpty();
+    // Also prune classes the failing test never loaded (no executed line).
+    boolean executedClassesOnly = lineFilter && request.path("prune_unexecuted_classes").asBoolean(true);
+    int[] pruned = {0};
 
     // Shortest paths (Dijkstra; small integer costs): an edge inside one
     // method costs 0, crossing a method boundary 1, and a dependence only on
@@ -129,6 +165,15 @@ public final class Analyzer {
         Statement to = bucket.removeFirst();
         if (distance.get(to) != current) continue;  // stale entry
         for (Statement from : graph.predecessors(to)) {
+          if (lineFilter && application(from.getNode())) {
+            int ln = line(from);
+            String owner = from.getNode().getMethod().getDeclaringClass().getName().toString().substring(1).replace('/', '.');
+            Set<Integer> lines = executedLines.get(owner);
+            // Statements with a source line in a class the test ran, on a
+            // line it never executed, did not affect this failing run.
+            if (ln > 0 && lines != null && !lines.contains(ln)) { pruned[0]++; continue; }
+            if (ln > 0 && lines == null && !from.getNode().getMethod().isSynthetic() && executedClassesOnly) { pruned[0]++; continue; }
+          }
           int step = from.getNode().equals(to.getNode()) ? 0 : (graph.labels(from, to).equals(Collections.singleton("CALL_COMPLETION_DEP")) ? 2 : 1);
           int candidate = current + step;
           if (candidate > maxDepth) continue;
@@ -208,8 +253,8 @@ public final class Analyzer {
     return map("status", "PASS", "tool", "WALA 1.6.10", "criterion", request.path("criterion"),
         "seeds", seeds.size(), "statements_reached", distance.size(), "truncated", truncated,
         "methods", new ArrayList<>(methods.values()), "call_neighbours", new ArrayList<>(neighbours.values()), "edges", edges, "calls", calls,
-        "extra_entrypoints", rooted,
-        "configuration", map("call_graph", "zero-one CFA", "heap_model", "type-field", "heap_flow", "flow-insensitive",
+        "line_filter", lineFilter, "pruned_statements", pruned[0], "extra_entrypoints", rooted, "executed_total", request.path("executed").size(), "executed_not_in_call_graph", executedMissing,
+        "configuration", map("call_graph", "zero-one CFA", "heap_model", heap, "heap_flow", "flow-insensitive",
             "distance", "method boundaries crossed on backward dependence paths", "max_depth", maxDepth, "max_statements", maxStatements));
   }
 
@@ -222,6 +267,24 @@ public final class Analyzer {
     Map<String, Object> record = neighbours.computeIfAbsent(signature, k -> map("method", k, "distance", distance, "relations", new TreeSet<String>()));
     ((Set<String>) record.get("relations")).add(relation + ":" + anchor);
     if (distance < (Integer) record.get("distance")) record.put("distance", distance);
+  }
+
+  /** JUnit overloads whose first parameter is a failure message. */
+  static boolean hasMessage(com.ibm.wala.types.MethodReference ref) {
+    int count = ref.getNumberOfParameters();
+    if (count == 0 || !ref.getParameterType(0).getName().toString().equals("Ljava/lang/String")) return false;
+    String name = ref.getName().toString();
+    switch (name) {
+      case "assertTrue": case "assertFalse": case "assertNull": case "assertNotNull": return count == 2;
+      case "assertSame": case "assertNotSame": case "assertThat": return count == 3;
+      case "assertEquals": case "assertArrayEquals": case "assertNotEquals": {
+        if (count == 4) return true;  // message, expected, actual, delta
+        if (count != 3) return false; // (expected, actual) can be two Strings
+        String last = ref.getParameterType(2).getName().toString();
+        return !(last.equals("D") || last.equals("F")); // (expected, actual, delta) has no message
+      }
+      default: return false;
+    }
   }
 
   static boolean testFramework(com.ibm.wala.types.MethodReference reference) {

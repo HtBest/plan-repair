@@ -59,6 +59,8 @@ class Method:
     @property
     def declaration(self) -> str:
         """Header without the body."""
+        if self.name == "<clinit>":
+            return "static { ... }"
         body = self.node.child_by_field_name("body")
         end = body.start_byte if body is not None else self.node.end_byte
         return " ".join(self.data[self.node.start_byte:end].decode(errors="replace").split())
@@ -235,6 +237,19 @@ class SourceIndex:
                 header = data[n.start_byte:body.start_byte if body is not None else n.end_byte].decode(errors="replace")
                 self.types[dotted] = TypeInfo(dotted, binary, n.type.removesuffix("_declaration"), str(path), n.start_point.row + 1,
                                               " ".join(header.split()), javadoc_before(n), fields, superclass, interfaces)
+                continue
+            if n.type == "static_initializer":
+                # `static { ... }` runs as <clinit>; index it so analysis
+                # results and source lines inside it map to a method.
+                names = enclosing_types(n)
+                owner = ".".join(filter(None, [package] + names))
+                binary_owner = ((package + ".") if package else "") + "$".join(names)
+                signature = owner + ".<clinit>()"
+                if signature not in self.methods:
+                    method = Method(signature, binary_owner + ".<clinit>()V", "<clinit>", owner, binary_owner, str(path), n.start_point.row + 1,
+                                    n.end_point.row + 1, {}, "void", ["static"], text(n), "", n, data)
+                    self.methods[signature] = method
+                    self.by_bytecode[method.bytecode_signature] = method
                 continue
             if n.type not in ("method_declaration", "constructor_declaration"):
                 continue

@@ -84,6 +84,21 @@ def checkout(bug_id: str, workspace: Path) -> Checkout:
                     classes, test_classes, classpath, [t for t in export(workspace, "tests.trigger").splitlines() if t], java)
 
 
+def covered_lines(xml_path: Path) -> dict[str, list[int]]:
+    """Executed source lines per binary class name (e.g. a/b/C$D)."""
+    result: dict[str, list[int]] = {}
+    root = ET.parse(xml_path).getroot()
+    for package in root.iter("package"):
+        files = {}
+        for source in package.findall("sourcefile"):
+            files[source.attrib["name"]] = sorted(int(l.attrib["nr"]) for l in source.findall("line") if int(l.attrib.get("ci", 0)) > 0)
+        for cls in package.findall("class"):
+            lines = files.get(cls.attrib.get("sourcefilename", ""), [])
+            if lines:
+                result[cls.attrib["name"].replace("/", ".")] = lines
+    return result
+
+
 def covered_methods(xml_path: Path) -> list[str]:
     """Bytecode signatures of methods with at least one executed instruction."""
     result = []
@@ -108,7 +123,7 @@ def run_trigger(co: Checkout, trigger: str, output: Path) -> dict:
     (output / "test-stdout.txt").write_text(proc.stdout + proc.stderr)
     failing = co.workspace / "failing_tests"
     trace = failing.read_text(errors="replace") if failing.exists() else ""
-    result = {"trigger": trigger, "stacktrace": trace, "coverage": [], "coverage_status": "UNKNOWN"}
+    result = {"trigger": trigger, "stacktrace": trace, "coverage": [], "lines": {}, "coverage_status": "UNKNOWN"}
     if not execution.exists():
         result["coverage_reason"] = "coverage file missing"
         return result
@@ -127,7 +142,7 @@ def run_trigger(co: Checkout, trigger: str, output: Path) -> dict:
     if proc.returncode:
         result["coverage_reason"] = proc.stderr[-1000:]
         return result
-    result.update(coverage=covered_methods(xml), coverage_status="PASS")
+    result.update(coverage=covered_methods(xml), lines=covered_lines(xml), coverage_status="PASS")
     return result
 
 
