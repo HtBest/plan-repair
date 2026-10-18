@@ -290,3 +290,19 @@ def test_read_sources_become_citable_evidence(setup):
     assert any(e.id=='read-source:fixture.RepairFixture.twice(int)' and 'x * 2' in e.text for e in bundle.evidence)
     box.read_method('fixture.RepairFixture.twice(int)')
     assert sum(e.id.startswith('read-source:') for e in bundle.evidence)==1
+
+
+def test_agent_problems_follow_final_acceptance_rule():
+    """Regression: Chart-2 writer resubmitted 30 times against a tolerated limitation."""
+    from formal_spec.agent import Toolbox
+    def report(*checks):return ValidationReport([Check(*c) for c in checks])
+    tool=('c1','jml_syntax_types',Status.UNKNOWN,'OPENJML_TOOL_LIMITATION: crash outside the contract')
+    ok=[('c1','symbols',Status.PASS),('c1','purity',Status.PASS),('bundle','runtime_bug_detection',Status.PASS,'detects')]
+    problems,notes=Toolbox._problems(report(tool,*ok),True)
+    assert problems==[] and any('tolerated' in n for n in notes)
+    problems,_=Toolbox._problems(report(tool,('c1','symbols',Status.FAIL,'x'),*ok[1:]),True)
+    assert any('symbols' in p for p in problems)
+    problems,_=Toolbox._problems(report(('c1','purity',Status.UNKNOWN,'No pure summary'),*ok[:1],ok[2]),True)
+    assert any('purity' in p for p in problems)
+    problems,notes=Toolbox._problems(report(('bundle','dependency_semantics',Status.UNKNOWN,'unresolved'),*ok),True)
+    assert problems==[]

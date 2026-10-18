@@ -87,6 +87,19 @@ Proven patterns (reviewers reject the weak forms on the left):
   field recomputed). Relate results to the inputs, not to constants from the test.
 * \old(...) must not mention a quantified variable; capture the whole collection or
   array instead (e.g. \old(list.size())) or quantify over post-state values only.
+* Scope check before submitting - the reviewer rejects both directions:
+  - Over-general: a postcondition must hold for EVERY input its requires admits. If you
+    state a value derived from item 0 / the first record, the requires must make that
+    the whole input (e.g. exactly one item), or the ensures must aggregate over all
+    items with quantifiers.
+  - Over-narrow: do not condition on exact implementation classes (getClass() == X),
+    one test's constants, or one representation, when the documentation describes a
+    general input class; state the rule over the documented input class.
+  - Exceptions: an exceptional behavior lists the exact documented type for its case;
+    if other documented exceptions (e.g. IOException while reading) can occur under the
+    same requires, use kind behavior listing all of them, or narrow the requires.
+  - Cover every input path the failing test uses (e.g. headers given explicitly AND
+    read from the first record).
 * The reviewer sees the evidence bundle plus every source you opened with read_method
   or read_class. Cite the evidence IDs that support each clause; do not rely on facts
   from sources you have not opened.
@@ -244,22 +257,35 @@ class Toolbox:
 
     @staticmethod
     def _problems(report, runtime):
+        """Blocking items under exactly the final acceptance rule.
+
+        Items the final validator tolerates (evidence limitations superseded by
+        a runtime verdict, OpenJML tool limitations with symbols PASS) are
+        reported as notes, never as blockers, so the writer is not stuck on
+        problems it cannot fix and nothing blocks that would later be accepted.
+        """
         from .validation.checker import acceptance
-        lines = []
-        for c in report.checks:
-            if c.check not in DETERMINISTIC or c.status not in (Status.FAIL, Status.UNKNOWN):continue
-            if c.status == Status.UNKNOWN and c.check == 'test_expectation' and c.reason.startswith('Test state unavailable'):continue
-            if c.check == 'runtime_check' and c.status == Status.NOT_APPLICABLE:continue
-            lines.append(c.status.value + ' ' + c.check + ' [' + c.clause_id + ']: ' + _limit(c.reason, 1500))
-        notes = [c.check + ': ' + c.reason[:300] for c in report.checks if c.check == 'runtime_bug_detection' and c.status == Status.PASS]
+        runtime_ran = runtime and any(c.check == 'runtime_bug_detection' for c in report.checks)
+        relevant = [c for c in report.checks if c.check in DETERMINISTIC | {'dependency_semantics', 'test_mapping'}]
+        lines, notes = [], []
+        for c in relevant:
+            if c.status not in (Status.FAIL, Status.UNKNOWN):continue
+            line = c.status.value + ' ' + c.check + ' [' + c.clause_id + ']: ' + _limit(c.reason, 1500)
+            if c.status == Status.UNKNOWN and acceptance([c] + [x for x in report.checks if x.check == 'symbols'], runtime_ran or not runtime):
+                notes.append('tolerated limitation, no action needed: ' + line[:300])
+            elif not runtime and c.status == Status.UNKNOWN and (c.check in ('dependency_semantics', 'test_mapping') or c.reason.startswith(('Test state unavailable', 'OPENJML_TOOL_LIMITATION'))):
+                notes.append('limitation; tolerated once run_tests produces a verdict: ' + line[:300])
+            else:lines.append(line)
+        notes += [c.check + ': ' + c.reason[:300] for c in report.checks if c.check == 'runtime_bug_detection' and c.status == Status.PASS]
         return lines, notes
 
     def check_contract(self, contract):
         spec, report = self._validate(contract, runtime=False)
         if spec is None:return report
-        problems, _ = self._problems(report, False)
+        problems, notes = self._problems(report, False)
         jml = jml_contract(spec.behaviors) if spec.behaviors else ''
-        return ('All fast checks pass.' if not problems else 'Problems:\n' + '\n'.join(problems)) + '\nRendered JML:\n' + jml
+        return (('All fast checks pass.' if not problems else 'Problems:\n' + '\n'.join(problems)) + ('\nNotes:\n' + '\n'.join(notes) if notes else '')
+                + '\nRendered JML:\n' + jml)
 
     def run_tests(self, contract):
         spec, report = self._validate(contract, runtime=True)
@@ -280,8 +306,14 @@ class Toolbox:
     def submit(self, contract):
         spec, report = self._validate(contract, runtime=True)
         if spec is None:return None, report
+        from .validation.checker import acceptance
         problems, notes = self._problems(report, True)
         if problems:return None, 'Not submitted. Fix these problems first:\n' + '\n'.join(problems)
+        # Same rule as the final validator, minus the independent review.
+        deterministic = [c for c in report.checks if c.check != 'evidence_review']
+        runtime_ran = any(c.check == 'runtime_bug_detection' for c in report.checks)
+        if not acceptance(deterministic, runtime_ran):
+            return None, 'Not submitted: deterministic checks are not accepted; rerun run_tests and fix any FAIL.'
         return spec, 'Submitted.'
 
 

@@ -263,7 +263,9 @@ def validate(spec: FormalSpecBundle,bundle: EvidenceBundle,dependency: Dependenc
                     if behavior.kind=='exceptional_behavior' and clause.kind=='ensures':raise ValueError('ensures in exceptional behavior')
                     parsed[clause.id]=tree
                 checks.append(Check(clause.id,'subset_syntax',Status.PASS))
-            except Exception as exc: checks.append(Check(clause.id,'subset_syntax',Status.FAIL,str(exc)))
+            except Exception as exc:
+                hint=' Hint: write \\result and \\old with a single backslash in the expression text (JSON-escaped once).' if '\\\\' in clause.expression else ''
+                checks.append(Check(clause.id,'subset_syntax',Status.FAIL,str(exc)[:1200]+hint))
     jml_status,reason=openjml_check(spec,bundle,index,output)
     for clause in all_clauses:checks.append(Check(clause.id,'jml_syntax_types',jml_status,reason))
     for behavior in spec.behaviors:
