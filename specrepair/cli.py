@@ -49,10 +49,13 @@ def main(argv=None):
             directory = args.output / bug
             methods = json.loads((directory / "methods.json").read_text())
             co = checkout(bug, WORK / "workspace" / bug)
-            for test in methods.get("tests", []):
-                trace = directory / ("test-" + str(methods["tests"].index(test))) / "failing_tests.txt"
-                if trace.exists():
-                    co.failures[test["trigger"]] = trace.read_text(errors="replace")
+            for number, test in enumerate(methods.get("tests", [])):
+                trace = directory / ("test-" + str(number)) / "failing_tests.txt"
+                if not trace.exists():
+                    # Older Step 1 outputs: rerun the trigger to recover its trace.
+                    from .defects4j import run_trigger
+                    trace.write_text(run_trigger(co, test["trigger"], directory / ("test-" + str(number)) / "rerun")["stacktrace"])
+                co.failures[test["trigger"]] = trace.read_text(errors="replace")
             context = collect(co, methods, directory)
             print(json.dumps({"bug_id": bug, "evidence_items": len(context["evidence"]), "bytes": len(json.dumps(context))}), flush=True)
         return
