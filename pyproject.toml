@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "specrepair"
 version = "0.1.0"
 requires-python = ">=3.10"
-dependencies = ["tree-sitter==0.25.2", "tree-sitter-java==0.23.5"]
+dependencies = ["tree-sitter==0.25.2", "tree-sitter-java==0.23.5", "pyyaml==6.0.2"]
 
 [project.optional-dependencies]
 test = ["pytest==8.4.2"]

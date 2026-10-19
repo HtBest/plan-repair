@@ -1,0 +1,4 @@
+"org.apache.commons.collections4.keyvalue.MultiKey.hashCode()":
+  insufficient_evidence:
+    - "doc:org.apache.commons.collections4.keyvalue.MultiKey.hashCode()"
+    - "code:org.apache.commons.collections4.keyvalue.MultiKey.hashCode()"

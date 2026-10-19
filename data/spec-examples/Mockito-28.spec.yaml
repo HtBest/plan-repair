@@ -1,0 +1,13 @@
+# binds: the buggy code discards the result of thenInject(); binds names it
+# so the internal condition can state "mocks are just injected once".
+method: "org.mockito.internal.configuration.DefaultInjectionEngine.injectMocksOnFields(java.util.Set, java.util.Set, java.lang.Object)"
+internal-conditions:
+  - location:
+      file: "org/mockito/internal/configuration/DefaultInjectionEngine.java"
+      method: "org.mockito.internal.configuration.DefaultInjectionEngine.injectMockCandidate(java.lang.Class, java.util.Set, java.lang.Object)"
+      anchor: "mockCandidateFilter.filterCandidate(mocks, field, fieldInstance).thenInject()"
+      position: "after"
+    binds:
+      injected: "mockCandidateFilter.filterCandidate(mocks, field, fieldInstance).thenInject()"
+    when: "injected != null"
+    condition: "!mocks.contains(injected)"

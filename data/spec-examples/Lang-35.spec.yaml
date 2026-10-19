@@ -1,0 +1,11 @@
+# Documented exception for an input: signals, and no requires excluding it.
+method: "org.apache.commons.lang3.ArrayUtils.add(java.lang.Object[], java.lang.Object)"
+pre-ghost: |
+  int oldLength = array == null ? 0 : array.length;
+post-ghost: |
+  Object last = ret[ret.length - 1];
+condition: |
+  ret != null && ret.length == oldLength + 1 && last == element
+signals:
+  - exception: "java.lang.IllegalArgumentException"
+    when: "array == null && element == null"

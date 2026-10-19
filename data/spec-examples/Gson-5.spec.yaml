@@ -1,0 +1,9 @@
+# checkable: false — the documented condition is a format description, not a
+# Java expression. Deterministic checks skip it; the assessor judges it.
+method: "com.google.gson.internal.bind.util.ISO8601Utils.parse(java.lang.String, java.text.ParsePosition)"
+condition: |
+  ret != null
+signals:
+  - exception: "java.text.ParseException"
+    when: "date (from pos.getIndex()) is not in the format [yyyy-MM-dd|yyyyMMdd][T(hh:mm[:ss[.sss]]|hhmm[ss[.sss]])]?[Z|[+-]hh[:mm]]]"
+    checkable: false

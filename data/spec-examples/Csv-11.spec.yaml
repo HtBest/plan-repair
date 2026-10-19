@@ -1,0 +1,6 @@
+# Null-check rule: nothing documents how a null header name must be handled,
+# so no clause about it (no requires, no "header != null"); only the
+# documented result is specified.
+method: "org.apache.commons.csv.CSVParser.initializeHeader()"
+condition: |
+  this.format.getHeader() != null || ret == null

@@ -1,0 +1,7 @@
+# insufficient_evidence: an explicit outcome, not an empty spec.
+method: "org.apache.commons.collections4.keyvalue.MultiKey.hashCode()"
+insufficient_evidence: >-
+  The failure is a stale cached hash after deserializing a subclass. Whether
+  it is recomputed depends on which readResolve the serialization machinery
+  dispatches to, not on a pre/post or internal condition of hashCode(); the
+  documentation only says the value is computed once from the keys.
