@@ -69,10 +69,22 @@ def assertions(test: Method) -> list[dict]:
     return found
 
 
+MAX_FIELD_TEXT = 200       # characters of one field declaration (long initializers are cut)
+MAX_FIELDS = 60            # instance fields first, then static ones
+
+
+def field_line(declaration: str) -> str:
+    return declaration if len(declaration) <= MAX_FIELD_TEXT else declaration[:MAX_FIELD_TEXT] + " ...;"
+
+
 def type_context(info, ev: Evidence, index: SourceIndex) -> dict:
     """Class header, Javadoc, fields and supertypes of a declaring type."""
     fields = [{"name": f["name"], "type": f["type"], "modifiers": f["modifiers"], "line": f["line"]} for f in info.fields]
-    header = info.declaration + " {\n" + "\n".join("  " + f["declaration"] for f in info.fields) + "\n  ...\n}"
+    ordered = sorted(info.fields, key=lambda f: ("static" in f["modifiers"], f["line"]))
+    shown = list(dict.fromkeys(field_line(f["declaration"]) for f in ordered))[:MAX_FIELDS]
+    omitted = len(set(f["declaration"] for f in info.fields)) - len(shown)
+    header = (info.declaration + " {\n" + "\n".join("  " + d for d in shown)
+              + ("\n  // " + str(omitted) + " more field declarations omitted" if omitted > 0 else "") + "\n  ...\n}")
     eid = ev.add("class", info.name, (info.javadoc + "\n" if info.javadoc else "") + header, index.relative(info.file), info.start)
     supertypes = []
     for name in ([info.superclass] if info.superclass else []) + info.interfaces:
@@ -155,6 +167,11 @@ def collect(co: Checkout, methods: dict, output: Path, previous: Path | None = N
             hid = ev.add("test-helper", helper.signature, helper.source, index.relative(helper.file), helper.start, helper.end)
             if hid not in helpers:
                 helpers.append(hid)
+                # The failing assertion is often inside a helper.
+                for a in assertions(helper):
+                    aid = ev.add("assertion", helper.signature + ":" + str(a["line"]), a["text"], index.relative(helper.file), a["line"])
+                    if aid not in test.setdefault("assertions", []):
+                        test["assertions"].append(aid)
         if helpers:
             test["helpers"] = helpers
         if record.get("location"):

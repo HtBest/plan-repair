@@ -134,3 +134,16 @@ def test_executed_line_filter_prunes_unrun_statements(checkout, tmp_path):
     assert filtered["statements_reached"] < full["statements_reached"]
     selected = [s.method for s in select(index, [str(checkout.test_root)], [location], [filtered], set(executed), Limits(max_methods=4))]
     assert "shop.Discount.price(shop.Cart.Item)" in selected
+
+
+def test_class_outline_is_bounded(tmp_path):
+    from specrepair.context import Evidence, type_context, MAX_FIELD_TEXT
+    package = tmp_path / "big"; package.mkdir()
+    fields = "\n".join("  static final String F%d = \"%s\";" % (i, "x" * 500) for i in range(200))
+    (package / "Big.java").write_text("package big;\npublic class Big {\n  private int size;\n" + fields + "\n}\n")
+    index = SourceIndex([str(tmp_path)])
+    ev = Evidence()
+    info = type_context(index.types["big.Big"], ev, index)
+    text = ev.items[info["evidence"]]["text"]
+    assert len(text) < 60 * (MAX_FIELD_TEXT + 10) + 500 and "private int size" in text.splitlines()[1] and "more field declarations omitted" in text
+    assert len(info["fields"]) == 201

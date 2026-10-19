@@ -40,7 +40,22 @@ def main(argv=None):
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--workspace", type=Path, help="checkout directory (single bug)")
     p.add_argument("--previous", type=Path, help="previous-system artifact JSON (single bug)")
+    c = sub.add_parser("context", help="rebuild Step 2 from an existing Step 1 methods.json")
+    c.add_argument("bugs", nargs="+")
+    c.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
+    if args.command == "context":
+        for bug in args.bugs:
+            directory = args.output / bug
+            methods = json.loads((directory / "methods.json").read_text())
+            co = checkout(bug, WORK / "workspace" / bug)
+            for test in methods.get("tests", []):
+                trace = directory / ("test-" + str(methods["tests"].index(test))) / "failing_tests.txt"
+                if trace.exists():
+                    co.failures[test["trigger"]] = trace.read_text(errors="replace")
+            context = collect(co, methods, directory)
+            print(json.dumps({"bug_id": bug, "evidence_items": len(context["evidence"]), "bytes": len(json.dumps(context))}), flush=True)
+        return
     for bug in args.bugs:
         try:
             result = prepare(bug, args.output, args.workspace, args.previous)

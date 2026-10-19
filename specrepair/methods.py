@@ -265,6 +265,7 @@ def identify(co: Checkout, output: Path, limits: Limits | None = None) -> dict:
         directory = output / ("test-" + str(number))
         run_info = run_trigger(co, trigger, directory)
         co.failures[trigger] = run_info["stacktrace"]
+        (directory / "failing_tests.txt").write_text(run_info["stacktrace"])
         record = {"trigger": trigger, "coverage_status": run_info["coverage_status"]}
         try:
             location = failure_location(run_info["stacktrace"], index, test_roots)
