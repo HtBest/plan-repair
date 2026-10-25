@@ -53,3 +53,11 @@ def test_unknown_fields_and_bad_locations():
     found = problems({"method": "A.f()", "ensures": "x", "internal-conditions": [{"location": {"file": "A.java", "position": "inside", "line": 0}, "condition": "x"}]})
     assert any("unknown field 'ensures'" in p for p in found)
     assert any("location.anchor: required" in p for p in found) and any("before or after" in p for p in found) and any("positive integer" in p for p in found)
+
+
+def test_condition_may_be_unchecked_text_but_checked_clauses_must_be_java():
+    from specrepair.spec import java_problems
+    spec = {"method": "A.f()", "condition": {"expr": "ret is the parsed date", "checkable": False}}
+    assert problems(spec) == [] and java_problems(spec) == []
+    spec = {"method": "A.f()", "condition": "ret is the parsed date", "signals": [{"exception": "java.text.ParseException", "when": "s.isEmpty()"}]}
+    assert problems(spec) == [] and len(java_problems(spec)) == 1 and "condition" in java_problems(spec)[0]

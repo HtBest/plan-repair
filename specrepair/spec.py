@@ -36,6 +36,29 @@ short static strictfp super switch synchronized this throw throws transient try 
 DOCUMENTING_KINDS = ("doc", "class", "type-outline")
 
 
+def java_expression(text: str) -> bool:
+    """Does `text` parse as one Java expression? (tree-sitter; syntax only)"""
+    from .source import PARSER
+    source = ("class X { Object f() { Object v = (" + text + "); return v; } }").encode()
+    tree = PARSER.parse(source)
+    return bool(text.strip()) and not tree.root_node.has_error
+
+
+def java_problems(spec: dict) -> list[str]:
+    """Checkable clause texts that are not Java expressions."""
+    out = []
+    for cid, field, clause in clauses(spec):
+        if not checkable(clause):
+            continue
+        texts = [("", text_of(clause))] if field in ("condition", "requires") else []
+        if field == "signals":
+            texts = [("when: ", str(clause.get("when", "")))]
+        if field == "internal-conditions":
+            texts = [("when: ", str(clause.get("when", "true"))), ("condition: ", str(clause.get("condition", "")))]
+        out += [cid + ": " + label + "not a Java boolean expression; write Java or mark the clause checkable: false" for label, t in texts if t and not java_expression(t)]
+    return [str(spec.get("method", "?")) + ": " + p for p in out]
+
+
 def load(text: str) -> list[dict]:
     """All method specs in a (multi-document) YAML text."""
     return [d for d in yaml.safe_load_all(text) if d is not None]
@@ -46,13 +69,22 @@ def clauses(spec: dict) -> list[tuple[str, str, Any]]:
     result = []
     for i, item in enumerate(spec.get("requires") or [], 1):
         result.append((_id(item, "requires[%d]" % i), "requires", item))
-    if spec.get("condition") not in (None, ""):
+    if spec.get("condition") not in (None, "", {}):
         result.append(("condition", "condition", spec["condition"]))
     for i, item in enumerate(spec.get("internal-conditions") or [], 1):
         result.append((_id(item, "internal[%d]" % i), "internal-conditions", item))
     for i, item in enumerate(spec.get("signals") or [], 1):
         result.append((_id(item, "signals[%d]" % i), "signals", item))
     return result
+
+
+def text_of(clause: Any) -> str:
+    """The expression text of a clause (condition and requires may be plain strings)."""
+    if isinstance(clause, str):
+        return clause
+    if isinstance(clause, dict):
+        return str(clause.get("expr", clause.get("condition", "")))
+    return ""
 
 
 def checkable(clause: Any) -> bool:
@@ -74,7 +106,7 @@ def problems(spec: Any) -> list[str]:
         if present:
             out.append("insufficient_evidence excludes other fields, found " + ", ".join(present))
         return [where + ": " + p for p in out]
-    for name in ("import", "pre-ghost", "post-ghost", "condition"):
+    for name in ("import", "pre-ghost", "post-ghost"):
         if spec.get(name) is not None and not isinstance(spec[name], str):
             out.append(name + ": must be a string")
     for field in ("requires", "internal-conditions", "signals"):
@@ -115,13 +147,11 @@ def evidence_problems(spec: dict, links: dict, context: dict | None = None) -> l
 
 
 def _clause_problems(field: str, clause: Any) -> list[str]:
-    if field == "condition":
-        return [] if _text(clause) else ["must be a non-empty string"]
-    if field == "requires":
+    if field in ("condition", "requires"):
         if isinstance(clause, str):
             return [] if clause.strip() else ["empty"]
         if not isinstance(clause, dict):
-            return ["must be a string or a mapping with expr"]
+            return ["must be a string or a mapping with expr (and checkable)"]
         return _keys(clause, {"id", "expr", "checkable"}) + ([] if _text(clause.get("expr")) else ["expr: required"]) + _flag(clause)
     if not isinstance(clause, dict):
         return ["must be a mapping"]
@@ -169,7 +199,7 @@ def _signals_vs_requires(spec: dict) -> list[str]:
     signals condition. Anything subtler is left to Step 4.
     """
     out = []
-    requires = [(cid, _squash(c if isinstance(c, str) else c.get("expr", ""))) for cid, f, c in clauses(spec) if f == "requires" and checkable(c)]
+    requires = [(cid, _squash(text_of(c))) for cid, f, c in clauses(spec) if f == "requires" and checkable(c)]
     for cid, field, clause in clauses(spec):
         if field != "signals" or not checkable(clause):
             continue
