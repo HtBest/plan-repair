@@ -32,6 +32,8 @@ ASSERTION_ERRORS = re.compile(r"(AssertionFailedError|AssertionError|ComparisonF
 @dataclass
 class Limits:
     max_depth: int = 4                 # method boundaries crossed from the failure location
+    # TODO(experiments): choose the budget with a small ablation on a random sample of bugs
+    # (e.g. 8 / 12 / 16 / 20 via SPECREPAIR_MAX_METHODS): repair results, Step 3-4 cost and prompt size.
     max_methods: int = 12              # selected methods per bug
     unexecuted_share: float = 0.25     # budget reserved for statically related, unexecuted methods
     max_statements: int = 400000       # analysis bound on reached SDG statements

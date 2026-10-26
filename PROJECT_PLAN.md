@@ -392,6 +392,10 @@ evaluation.
    about 1.7× Step 3–4 LLM calls with 20 methods. The reserve is part of the
    agreed Step 1 design, so changing it needs team agreement. Both are
    configuration only (`SPECREPAIR_MAX_METHODS`, `SPECREPAIR_UNEXECUTED_SHARE`).
+   Decision for now: keep 12. TODO: during the experiments, run a small
+   ablation on a random sample of bugs (e.g. 8 / 12 / 16 / 20 methods) and
+   compare repair results, Step 3–4 cost and prompt size to choose the
+   budget.
 
 ## Ownership
 
