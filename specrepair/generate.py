@@ -106,8 +106,22 @@ def _clip(text: str, limit: int = MAX_TEXT) -> str:
     return text if len(text) <= limit else text[:limit] + "\n... [truncated " + str(len(text) - limit) + " characters]"
 
 
+def evidence_item(e: dict, label: str = "", limit: int = MAX_TEXT) -> str:
+    """One evidence item as shown to the model, labelled with its ID."""
+    where = (e.get("file") or "") + (":" + str(e["start_line"]) if e.get("start_line") else "")
+    note = (" (" + e["note"] + ")") if e.get("note") else ""
+    text = _trace(e["text"]) if e["kind"] == "failure" else e["text"]
+    return "[" + e["id"] + "] " + label + (" " + where if where else "") + note + "\n" + _clip(text, limit) + "\n\n"
+
+
 def prompt(context: dict, method: dict) -> str:
     """The user message for one selected method."""
+    text, _ = evidence_text(context, method)
+    return text + "Write the specification of " + method["method"] + ". Answer with the JSON object only."
+
+
+def evidence_text(context: dict, method: dict) -> tuple[str, list[str]]:
+    """The collected evidence of one selected method (shared by Steps 3 and 4), and the IDs shown."""
     ev = {e["id"]: e for e in context["evidence"]}
     shown: list[str] = []
 
@@ -116,10 +130,7 @@ def prompt(context: dict, method: dict) -> str:
         if e is None or eid in shown:
             return ""
         shown.append(eid)
-        where = (e.get("file") or "") + (":" + str(e["start_line"]) if e.get("start_line") else "")
-        note = (" (" + e["note"] + ")") if e.get("note") else ""
-        text = _trace(e["text"]) if e["kind"] == "failure" else e["text"]
-        return "[" + eid + "] " + label + (" " + where if where else "") + note + "\n" + _clip(text, limit) + "\n\n"
+        return evidence_item(e, label, limit)
 
     parts = ["TARGET METHOD: " + method["method"] + "\nDeclaration: " + method["declaration"] + "\nFile: " + method["file"]
              + "\nWhy selected (dependency analysis, not a bug location): " + "; ".join(method["selection"]["reasons"]) + "\n\n"]
@@ -128,6 +139,10 @@ def prompt(context: dict, method: dict) -> str:
             parts.append(item(method["evidence"][kind], {"doc": "Documentation", "comments": "Inline comments", "code": "Implementation"}[kind]))
     for parent in method.get("overrides", []):
         parts.append(item(parent["evidence"], "Contract of overridden/implemented " + parent["method"]))
+    for other in method.get("siblings", []):
+        parts.append(item(other["evidence"], "Other overload " + other["method"] + " (documentation and implementation)", 3000))
+    for other in method.get("peers", []):
+        parts.append(item(other["evidence"], "Peer method of the same shape " + other["method"] + " (documentation and implementation)", 3000))
     if method.get("declaring_type"):
         parts.append(item(method["declaring_type"]["evidence"], "Declaring type outline", 8000))
         for sup in method["declaring_type"].get("supertypes", []):
@@ -161,8 +176,7 @@ def prompt(context: dict, method: dict) -> str:
             parts.append(item(aid, "Assertion"))
         if test.get("failure"):
             parts.append(item(test["failure"], "Failure output", MAX_TRACE))
-    parts.append("Write the specification of " + method["method"] + ". Answer with the JSON object only.")
-    return "".join(p for p in parts if p)
+    return "".join(p for p in parts if p), shown
 
 
 def to_spec(answer: dict, signature: str) -> tuple[dict, dict, dict]:

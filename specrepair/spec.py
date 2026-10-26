@@ -16,7 +16,7 @@ Clause IDs are positional (`requires[1]`, `condition`, `internal[1]`,
 separate mapping: method -> clause ID -> evidence IDs from context.json.
 
 These are format checks only. Parsing Java fragments in context, symbol and
-type resolution, and the LLM assessment belong to Step 4.
+type resolution, and the LLM assessment belong to Step 4 (check.py, assess.py).
 """
 from __future__ import annotations
 
@@ -210,13 +210,14 @@ def _signals_vs_requires(spec: dict) -> list[str]:
     return out
 
 
-def _conjuncts(text: str) -> list[str]:
+def _conjuncts(text: str, op: str = "&&") -> list[str]:
+    """Top-level operands of `op` (&& or ||), squashed."""
     text = _strip_parens(_squash(text))
     parts, depth, start = [], 0, 0
     for i, ch in enumerate(text):
         depth += ch == "("
         depth -= ch == ")"
-        if depth == 0 and text.startswith("&&", i):
+        if depth == 0 and text.startswith(op, i):
             parts.append(text[start:i])
             start = i + 2
     return [_strip_parens(p) for p in parts + [text[start:]]]
