@@ -1,6 +1,6 @@
 """Command line: run Steps 1-2 for Defects4J bugs.
 
-  python -m specrepair.cli prepare Csv-11 OUT [--workspace DIR] [--previous FILE]
+  python -m specrepair.cli prepare Csv-11 OUT [--workspace DIR]
 
 Writes OUT/<bug>/methods.json (Step 1) and OUT/<bug>/context.json (Step 2).
 """
@@ -17,13 +17,13 @@ from .methods import Limits, identify
 from .tools import WORK, save
 
 
-def prepare(bug_id: str, output: Path, workspace: Path | None = None, previous: Path | None = None) -> dict:
+def prepare(bug_id: str, output: Path, workspace: Path | None = None) -> dict:
     started = time.monotonic()
     directory = output / bug_id
     directory.mkdir(parents=True, exist_ok=True)
     co = checkout(bug_id, (workspace or WORK / "workspace" / bug_id).resolve())
     methods = identify(co, directory, Limits.from_env())
-    context = collect(co, methods, directory, previous)
+    context = collect(co, methods, directory)
     summary = {"bug_id": bug_id, "status": methods["status"], "selected": len(methods["selected"]),
                "executed": sum(s["executed"] for s in methods["selected"]), "evidence_items": len(context["evidence"]),
                "tests": [{k: t.get(k) for k in ("trigger", "status", "error")} for t in methods["tests"]],
@@ -39,7 +39,6 @@ def main(argv=None):
     p.add_argument("bugs", nargs="+")
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--workspace", type=Path, help="checkout directory (single bug)")
-    p.add_argument("--previous", type=Path, help="previous-system artifact JSON (single bug)")
     c = sub.add_parser("context", help="rebuild Step 2 from an existing Step 1 methods.json")
     c.add_argument("bugs", nargs="+")
     c.add_argument("--output", type=Path, required=True)
@@ -61,7 +60,7 @@ def main(argv=None):
         return
     for bug in args.bugs:
         try:
-            result = prepare(bug, args.output, args.workspace, args.previous)
+            result = prepare(bug, args.output, args.workspace)
         except Exception as exc:
             result = {"bug_id": bug, "status": "FAILED", "error": str(exc)[:1500]}
             save(args.output / bug / "summary.json", result)

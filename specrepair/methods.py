@@ -38,11 +38,13 @@ class Limits:
     heap_model: str = "allocation-site"  # or "type-field" (coarser heap locations)
     executed_lines_only: bool = True   # follow dependencies only through lines the failing test ran
     include_tests: bool = False        # test-code methods are context, not repair targets
+    runtime_edge_cost: int = 2         # distance added per recorded runtime call edge (static edges cost 1)
 
     @classmethod
     def from_env(cls) -> "Limits":
         values = {}
-        for name, kind in (("max_depth", int), ("max_methods", int), ("unexecuted_share", float), ("max_statements", int), ("heap_model", str)):
+        for name, kind in (("max_depth", int), ("max_methods", int), ("unexecuted_share", float), ("max_statements", int), ("heap_model", str),
+                           ("runtime_edge_cost", int)):
             raw = os.environ.get("SPECREPAIR_" + name.upper())
             if raw:
                 values[name] = kind(raw)
@@ -152,6 +154,30 @@ def neighbourhood(co: Checkout, index: SourceIndex, trigger: str, location: dict
     raise RuntimeError("NO_CRITERION_STATEMENT in every frame of the failing stack")
 
 
+def runtime_edges(index: SourceIndex, calls: list[dict], missing: set[str]) -> list[dict]:
+    """Recorded caller -> callee pairs the static call graph is likely to miss.
+
+    Kept: calls that went through non-project frames (reflection,
+    serialization, generated proxies: `via`), and calls into executed methods
+    the static call graph does not contain. Direct calls between project
+    methods are already static edges.
+    """
+    out = {}
+    for call in calls:
+        callee = index.by_bytecode.get(call["callee"])
+        caller = None
+        if call["caller_line"] > 0:
+            # Anonymous and local classes are indexed under their enclosing named class.
+            caller = index.at(call["caller_file"], call["caller_line"], call["caller_owner"]) or index.at(call["caller_file"], call["caller_line"])
+        if callee is None or caller is None or caller.signature == callee.signature:
+            continue
+        if not call["via"] and callee.bytecode_signature not in missing:
+            continue
+        out[(caller.bytecode_signature, callee.bytecode_signature)] = {"caller": caller.bytecode_signature, "callee": callee.bytecode_signature,
+                                                                      "via": call["via"]}
+    return list(out.values())
+
+
 def test_vocabulary(index: SourceIndex, locations: list[dict]) -> str:
     """Source text of the failing tests and test methods on their stacks."""
     texts = []
@@ -167,8 +193,9 @@ def test_vocabulary(index: SourceIndex, locations: list[dict]) -> str:
     return "\n".join(texts)
 
 
-def select(index: SourceIndex, test_roots: list[str], locations: list[dict], graphs: list[dict], executed: set[str], limits: Limits) -> list[Selected]:
-    """Merge per-test neighbourhoods and fill the method budget."""
+def select(index: SourceIndex, test_roots: list[str], locations: list[dict], graphs: list[dict], executed: set[str], limits: Limits,
+           runtime: list[list[dict]] | None = None) -> list[Selected]:
+    """Merge per-test neighbourhoods (plus recorded runtime call edges) and fill the method budget."""
     candidates: dict[str, dict] = {}
     vocabulary = test_vocabulary(index, locations)
 
@@ -189,7 +216,7 @@ def select(index: SourceIndex, test_roots: list[str], locations: list[dict], gra
         entry["slice_lines"] = max(entry.get("slice_lines", 0), len([l for l in lines if l and l > 0]))
 
     current_test = [""]
-    for location, graph in zip(locations, graphs):
+    for number, (location, graph) in enumerate(zip(locations, graphs)):
         test = location.get("trigger", "")
         current_test[0] = test
         add(location["bytecode"], 0, "failure location (" + location["kind"] + " " + location["exception"] + ") in " + test, [location["line"]])
@@ -206,6 +233,32 @@ def select(index: SourceIndex, test_roots: list[str], locations: list[dict], gra
         for record in graph.get("call_neighbours", []):
             relation = ", ".join(sorted(short_relation(r, index) for r in record.get("relations", [])))
             add(record["method"], record["distance"], "call-graph neighbour: " + relation + ", distance " + str(record["distance"]), value_flow=False)
+        # Runtime call edges, in both directions, from everything reached so far (test methods included, as
+        # starting points only). Each edge costs runtime_edge_cost.
+        edges = runtime[number] if runtime and number < len(runtime) else []
+        distance = {location["bytecode"]: 0}
+        for frame in location.get("frames", [])[1:]:
+            if frame["method"] in index.methods:
+                distance.setdefault(index.methods[frame["method"]].bytecode_signature, 1)
+        for entry in candidates.values():
+            if test in entry["tests"]:
+                b = entry["method"].bytecode_signature
+                distance[b] = min(distance.get(b, entry["distance"]), entry["distance"])
+        frontier = sorted(distance, key=distance.get)
+        while frontier:
+            node = frontier.pop(0)
+            for edge in edges:
+                for here, there, word in ((edge["caller"], edge["callee"], "called by"), (edge["callee"], edge["caller"], "calls")):
+                    if here != node:
+                        continue
+                    reached = distance[node] + limits.runtime_edge_cost
+                    if reached > limits.max_depth or reached >= distance.get(there, reached + 1):
+                        continue
+                    distance[there] = reached
+                    frontier.append(there)
+                    via = (" through " + edge["via"]) if edge["via"] else ""
+                    add(there, reached, "runtime call: " + word + " " + short(node, index) + via + " (not in the static call graph), distance "
+                        + str(reached), value_flow=False)
 
     executed_group, static_group = [], []
     for signature, entry in candidates.items():
@@ -260,7 +313,7 @@ def identify(co: Checkout, output: Path, limits: Limits | None = None) -> dict:
     limits = limits or Limits.from_env()
     index = SourceIndex(co.roots)
     test_roots = [str(co.test_root)]
-    locations, graphs, executed, per_test = [], [], set(), []
+    locations, graphs, executed, per_test, runtime = [], [], set(), [], []
     for number, trigger in enumerate(co.triggers):
         directory = output / ("test-" + str(number))
         run_info = run_trigger(co, trigger, directory)
@@ -274,9 +327,13 @@ def identify(co: Checkout, output: Path, limits: Limits | None = None) -> dict:
             frames = {index.methods[f["method"]].bytecode_signature for f in location.get("frames", []) if f["method"] in index.methods}
             covered = set(run_info["coverage"]) | frames | {location["bytecode"]}
             graph = neighbourhood(co, index, trigger, location, sorted(covered), directory, limits, run_info.get("lines"))
+            calls = runtime_edges(index, run_info.get("runtime_calls", []), set(graph.get("executed_not_in_call_graph", [])))
             locations.append(location)
             graphs.append(graph)
+            runtime.append(calls)
             executed |= covered
+            record.update(runtime_calls={"status": run_info.get("runtime_calls_status"), "recorded": len(run_info.get("runtime_calls", [])),
+                                         "missed_by_static_analysis": len(calls)})
             record.update(status="PASS", location=location, methods_reached=len(graph.get("methods", [])),
                           neighbours=len(graph.get("call_neighbours", [])), truncated=graph.get("truncated"),
                           rooted=graph.get("rooted_because"), executed_not_in_call_graph=len(graph.get("executed_not_in_call_graph", [])),
@@ -284,9 +341,14 @@ def identify(co: Checkout, output: Path, limits: Limits | None = None) -> dict:
         except Exception as exc:
             record.update(status="FAILED", error=str(exc)[:1500])
         per_test.append(record)
-    selected = select(index, test_roots, locations, graphs, executed, limits) if locations else []
+    selected = select(index, test_roots, locations, graphs, executed, limits, runtime) if locations else []
     edges = []
     keep = {s.bytecode for s in selected}
+    for calls in runtime:
+        for call in calls:
+            if call["caller"] in keep and call["callee"] in keep:
+                edges.append({"from": short(call["caller"], index), "to": short(call["callee"], index), "kind": "calls",
+                              "observed": "runtime" + (" via " + call["via"] if call["via"] else "")})
     for graph in graphs:
         for edge in graph.get("edges", []):
             if edge["from"] in keep and edge["to"] in keep:

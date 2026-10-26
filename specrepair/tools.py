@@ -17,6 +17,7 @@ def tool_path(name: str) -> Path:
     defaults = {
         "analysis_jar": ROOT / "java-analysis/target/java-analysis-0.1.0.jar",
         "wala_exclusions": ROOT / "java-analysis/src/main/resources/library-exclusions.txt",
+        "call_recorder": ROOT / "java-agent/target/call-recorder-0.1.0.jar",
         "jacoco_agent": WORK / "tools/jacoco-agent.jar",
         "jacoco_cli": WORK / "tools/jacoco-cli.jar",
         "defects4j": WORK / "defects4j/framework/bin/defects4j",

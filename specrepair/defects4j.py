@@ -118,12 +118,24 @@ def run_trigger(co: Checkout, trigger: str, output: Path) -> dict:
     env = d4j_env()
     env["JAVA_TOOL_OPTIONS"] = (env.get("JAVA_TOOL_OPTIONS", "") + " -javaagent:" + str(tool_path("jacoco_agent"))
                                 + "=destfile=" + str(execution.resolve()) + ",append=false").strip()
+    calls = output / "runtime-calls"
+    recorder = tool_path("call_recorder")
+    record_calls = os.environ.get("SPECREPAIR_RUNTIME_CALLS", "1") != "0" and recorder.is_file()
+    if record_calls:
+        # After JaCoCo, so JaCoCo instruments (and identifies) the original class files.
+        shutil.rmtree(calls, ignore_errors=True)
+        calls.mkdir(parents=True)
+        (output / "project-classes.txt").write_text("\n".join(project_classes(co)) + "\n")
+        env["JAVA_TOOL_OPTIONS"] += (" -javaagent:" + str(recorder) + "=classes=" + str((output / "project-classes.txt").resolve())
+                                     + ";out=" + str(calls.resolve()))
     (co.workspace / "failing_tests").unlink(missing_ok=True)
     proc = run([str(tool_path("defects4j")), "test", "-t", trigger], cwd=co.workspace, env=env, timeout=900)
     (output / "test-stdout.txt").write_text(proc.stdout + proc.stderr)
     failing = co.workspace / "failing_tests"
     trace = failing.read_text(errors="replace") if failing.exists() else ""
-    result = {"trigger": trigger, "stacktrace": trace, "coverage": [], "lines": {}, "coverage_status": "UNKNOWN"}
+    result = {"trigger": trigger, "stacktrace": trace, "coverage": [], "lines": {}, "coverage_status": "UNKNOWN",
+              "runtime_calls": runtime_calls(calls) if record_calls else [],
+              "runtime_calls_status": "RECORDED" if record_calls else ("DISABLED" if recorder.is_file() else "NO_RECORDER_JAR")}
     if not execution.exists():
         result["coverage_reason"] = "coverage file missing"
         return result
@@ -144,6 +156,29 @@ def run_trigger(co: Checkout, trigger: str, output: Path) -> dict:
         return result
     result.update(coverage=covered_methods(xml), lines=covered_lines(xml), coverage_status="PASS")
     return result
+
+
+def project_classes(co: Checkout) -> list[str]:
+    """Binary names of the compiled project and test classes (what the call recorder instruments)."""
+    names = set()
+    for directory in (co.classes, co.test_classes):
+        for path in Path(directory).rglob("*.class"):
+            names.add(str(path.relative_to(directory).with_suffix("")).replace(os.sep, ".").replace("/", "."))
+    return sorted(names)
+
+
+def runtime_calls(directory: Path) -> list[dict]:
+    """Caller -> callee edges recorded while the test ran (one file per JVM)."""
+    edges = {}
+    for path in sorted(directory.glob("calls-*.tsv")):
+        for line in path.read_text(errors="replace").splitlines():
+            parts = line.split("\t")
+            if len(parts) != 6 or not parts[4].lstrip("-").isdigit():
+                continue
+            callee, owner, name, file, number, via = parts
+            edge = {"callee": callee, "caller_owner": owner, "caller_name": name, "caller_file": file, "caller_line": int(number), "via": via}
+            edges[tuple(edge.values())] = edge
+    return list(edges.values())
 
 
 def stack_frames(trace: str) -> list[tuple[str, str, str, int]]:

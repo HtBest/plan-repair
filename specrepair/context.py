@@ -9,7 +9,6 @@ code under repair is not an authoritative description of correct behaviour.
 """
 from __future__ import annotations
 
-import json
 from pathlib import Path
 import re
 
@@ -130,10 +129,54 @@ def method_entry(method: Method, selection: dict, index: SourceIndex, ev: Eviden
                 overridden.append({"method": parent.signature, "evidence": pid})
     if overridden:
         entry["overrides"] = overridden
+    # Context fields of the previous (informal-plan) system, located from the selected method instead of
+    # from ground-truth buggy lines: other overloads, and peer methods of the same shape (e.g. subtract and
+    # multiply for add(Complex)), which show the class's pattern for similar operations.
+    for key, kind, related_methods in (("siblings", "sibling", siblings(method, index)), ("peers", "peer", peers(method, index))):
+        if related_methods:
+            entry[key] = [{"method": m.signature, "evidence": ev.add(kind, m.signature, ((m.javadoc + "\n") if m.javadoc else "") + m.source,
+                                                                     index.relative(m.file), m.start, m.end)} for m in related_methods]
     return entry
 
 
-def collect(co: Checkout, methods: dict, output: Path, previous: Path | None = None) -> dict:
+MAX_RELATED = 3          # siblings and peers per method, as in the previous system
+MAX_PEER_LINES = 60
+
+
+def siblings(method: Method, index: SourceIndex) -> list[Method]:
+    """Other overloads of the method in the same class."""
+    if method.name in ("<init>", "<clinit>"):
+        return []
+    found = [m for m in index.methods.values() if m.owner == method.owner and m.name == method.name and m.signature != method.signature]
+    return sorted(found, key=lambda m: m.start)[:MAX_RELATED]
+
+
+def peers(method: Method, index: SourceIndex) -> list[Method]:
+    """Short methods of the same class with the same return type and parameter types but another name."""
+    if method.name in ("<init>", "<clinit>"):
+        return []
+    shape = (method.return_type, list(method.parameters.values()))
+    found = [m for m in index.methods.values()
+             if m.owner == method.owner and m.name not in (method.name, "<init>", "<clinit>")
+             and (m.return_type, list(m.parameters.values())) == shape and m.end - m.start < MAX_PEER_LINES]
+    return sorted(found, key=lambda m: m.start)[:MAX_RELATED]
+
+
+# What the previous system collected, and where it is here (ground-truth fields are left out on purpose).
+PREVIOUS_SYSTEM_FIELDS = {
+    "javadoc": "evidence kind doc",
+    "method_body": "evidence kind code",
+    "class_header": "evidence kind class (declaring type outline with fields)",
+    "sibling_methods": "evidence kind sibling (methods[].siblings)",
+    "peer_methods": "evidence kind peer (methods[].peers)",
+    "test_source": "evidence kind test",
+    "test_failure / runtime_test_failure / trigger_tests_content": "evidence kind failure",
+    "buggy_lines_info / code_window / extra_methods / localization_info / buggy_methods_text":
+        "not collected: derived from ground-truth buggy lines",
+}
+
+
+def collect(co: Checkout, methods: dict, output: Path) -> dict:
     """Build `context.json` from Step 1's `methods.json`."""
     index = SourceIndex(co.roots)
     ev = Evidence()
@@ -180,14 +223,8 @@ def collect(co: Checkout, methods: dict, output: Path, previous: Path | None = N
             test["failure_location"]["note"] = "Where the failure is observed; not an assumed bug location."
         tests.append(test)
 
-    previous_artifacts = {"status": "NOT_SUPPLIED", "note": "No artifacts from the previous informal-plan system were supplied for this bug."}
-    if previous is not None and previous.exists():
-        data = json.loads(previous.read_text())
-        # The previous system's informal plan; it may cite ground-truth fault
-        # lines, which are dropped here.
-        cleaned = {k: v for k, v in data.items() if k not in ("fix_target_line", "fix_targets", "buggy_lines_info", "localization_info")}
-        previous_artifacts = {"status": "SUPPLIED", "evidence": ev.add("previous", co.bug_id, json.dumps(cleaned, ensure_ascii=False, indent=1)),
-                              "dropped_fields": sorted(set(data) - set(cleaned))}
+    previous_artifacts = {"fields": PREVIOUS_SYSTEM_FIELDS,
+                          "note": "The previous system's context fields, collected per selected method; its informal plan itself is not an input."}
 
     context = {"schema_version": SCHEMA_VERSION, "bug_id": co.bug_id,
                "source": {"workspace": str(co.workspace), "roots": [str(Path(r).relative_to(co.workspace)) for r in co.roots],
