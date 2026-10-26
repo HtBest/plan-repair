@@ -19,6 +19,38 @@ REACT_SPEC_HEADER = (
 PATCH_SPEC_HEADER = "## Verified Behavioral Spec"
 REACT_SPEC_MARKER = "Verified Behavioral Spec"
 PATCH_SPEC_MARKER = "Follow the verified behavioral spec"
+PATCH_SPEC_INSTRUCTION = "Follow the verified behavioral spec when generating the fix."
+
+# generated_specs / filtered_specs: specifications are evidence-checked context, not a verified plan.
+SPECREPAIR_REACT_HEADER = (
+    "## Specifications and Dependency Context (evidence-based, not proven; use them during analysis and suggestions)"
+)
+SPECREPAIR_PATCH_HEADER = "## Specifications and Dependency Context"
+SPECREPAIR_MARKER = "Specifications and Dependency Context"
+SPECREPAIR_PATCH_INSTRUCTION = (
+    "Use the specifications and dependency context when generating the fix; they are evidence-based, not proven."
+)
+SPECREPAIR_PATCH_MARKER = "Use the specifications and dependency context"
+
+DEFAULT_STYLE = {
+    "react_header": REACT_SPEC_HEADER,
+    "react_marker": REACT_SPEC_MARKER,
+    "patch_header": PATCH_SPEC_HEADER,
+    "patch_instruction": PATCH_SPEC_INSTRUCTION,
+    "patch_marker": PATCH_SPEC_MARKER,
+}
+SPECREPAIR_STYLE = {
+    "react_header": SPECREPAIR_REACT_HEADER,
+    "react_marker": SPECREPAIR_MARKER,
+    "patch_header": SPECREPAIR_PATCH_HEADER,
+    "patch_instruction": SPECREPAIR_PATCH_INSTRUCTION,
+    "patch_marker": SPECREPAIR_PATCH_MARKER,
+}
+
+
+def prompt_style(mode: str) -> dict[str, str]:
+    """Headers and instructions for a pipeline mode (informal plan modes keep the original wording)."""
+    return SPECREPAIR_STYLE if mode in ("generated_specs", "filtered_specs") else DEFAULT_STYLE
 
 
 def format_spec_section(spec_section: str) -> str:
@@ -165,10 +197,11 @@ def react_prompt_kwargs(
     tool_names: str,
     trigger_src: str,
     err_msg: str,
+    style: dict[str, str] | None = None,
 ) -> dict[str, str]:
     """Keyword args for ``build_react_prompt_template().partial(...)``."""
     return {
-        "react_spec_header": REACT_SPEC_HEADER,
+        "react_spec_header": (style or DEFAULT_STYLE)["react_header"],
         "spec_section": format_spec_section(spec_section),
         **_shared_react_fields(
             entry, joern_project_name, tool_descriptions, tool_names, trigger_src, err_msg
@@ -216,19 +249,22 @@ def build_patch_generation_prompt(
     context_lines: list[str],
     root_cause: str,
     suggestion: str,
+    style: dict[str, str] | None = None,
 ) -> str:
     """Injection point 2: patch generation user prompt (spec-enabled)."""
+    style = style or DEFAULT_STYLE
     return (
         "You are an expert Java programmer generating patches.\n"
         "Bug context:\n{ctx}\n\n"
         "{patch_spec_header}:\n{spec}\n\n"
         "Root Cause: {rc}\n{sugg}\n\n"
-        "Follow the verified behavioral spec when generating the fix.\n"
+        "{instruction}\n"
         "Generate ONE complete fixed function. Format:\n"
         "[START PATCH 1]\n```java\n<full function>\n```\n[END PATCH 1]\n"
     ).format(
         ctx="\n".join(context_lines),
-        patch_spec_header=PATCH_SPEC_HEADER,
+        instruction=style["patch_instruction"],
+        patch_spec_header=style["patch_header"],
         spec=format_spec_section(spec_section),
         rc=str(root_cause).strip(),
         sugg=str(suggestion).strip(),
@@ -319,16 +355,17 @@ def render_baseline_react_prompt(
     return BASELINE_REACT_PROMPT_TEMPLATE.format(**kwargs)
 
 
-def verify_react_prompt_contains_spec(prompt_text: str, spec_section: str) -> bool:
+def verify_react_prompt_contains_spec(prompt_text: str, spec_section: str, style: dict[str, str] | None = None) -> bool:
     text = (prompt_text or "").strip()
     spec = format_spec_section(spec_section)
-    return REACT_SPEC_MARKER in text and spec in text
+    return (style or DEFAULT_STYLE)["react_marker"] in text and spec in text
 
 
-def verify_patch_prompt_contains_spec(prompt_text: str, spec_section: str) -> bool:
+def verify_patch_prompt_contains_spec(prompt_text: str, spec_section: str, style: dict[str, str] | None = None) -> bool:
     text = (prompt_text or "").strip()
     spec = format_spec_section(spec_section)
-    return PATCH_SPEC_MARKER in text and spec in text and PATCH_SPEC_HEADER in text
+    style = style or DEFAULT_STYLE
+    return style["patch_marker"] in text and spec in text and style["patch_header"] in text
 
 
 def verify_baseline_react_prompt_excludes_spec(prompt_text: str) -> bool:

@@ -63,6 +63,9 @@ def _spec_fields(spec_result: dict[str, Any]) -> dict[str, Any]:
         "spec_final_verdict": final_verdict,
         "spec_failure_reason": spec_result.get("failure_reason"),
         "spec_verifier_summary": spec_result.get("spec_verifier_summary"),
+        # Step 6: configuration, fallback and input size of the specrepair backend input.
+        "specrepair": spec_result.get("specrepair"),
+        "spec_prompt_chars": len(spec_result.get("prompt_section") or ""),
     }
 
 

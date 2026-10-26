@@ -9,6 +9,9 @@ Six spec conditions (``hyperparams_ablation.json`` → ``spec_level``):
 - ``no_fix_direction`` (A4): full spec minus fix_direction / ACTION labels
 - ``raw_context`` (A5): raw gathered bug context — no spec LLM, no verification
 
+Specification-guided repair comparison (``autogpt/specrepair_adapter.py``):
+``informal_plan``, ``informal_plan_deps``, ``generated_specs``, ``filtered_specs``.
+
 Each of A1–A4 is a leave-one-out ablation from the full spec pipeline (E39-style
 generation + injection). The complete spec is the default non-ablation path
 (``hyperparams.json`` + standard ``Agent``).
@@ -56,6 +59,18 @@ SPEC_LEVEL_NO_CODE_ANALYSIS = "no_code_analysis"
 SPEC_LEVEL_NO_FIX_DIRECTION = "no_fix_direction"
 SPEC_LEVEL_RAW_CONTEXT = "raw_context"
 
+# Step 6 comparison (specification-guided repair); see autogpt/specrepair_adapter.py.
+SPEC_LEVEL_INFORMAL_PLAN = "informal_plan"
+SPEC_LEVEL_INFORMAL_PLAN_DEPS = "informal_plan_deps"
+SPEC_LEVEL_GENERATED_SPECS = "generated_specs"
+SPEC_LEVEL_FILTERED_SPECS = "filtered_specs"
+SPECREPAIR_SPEC_LEVELS = (
+    SPEC_LEVEL_INFORMAL_PLAN,
+    SPEC_LEVEL_INFORMAL_PLAN_DEPS,
+    SPEC_LEVEL_GENERATED_SPECS,
+    SPEC_LEVEL_FILTERED_SPECS,
+)
+
 SPEC_LEVELS = (
     SPEC_LEVEL_NONE,
     SPEC_LEVEL_NO_JAVADOC,
@@ -63,7 +78,7 @@ SPEC_LEVELS = (
     SPEC_LEVEL_NO_CODE_ANALYSIS,
     SPEC_LEVEL_NO_FIX_DIRECTION,
     SPEC_LEVEL_RAW_CONTEXT,
-)
+) + SPECREPAIR_SPEC_LEVELS
 
 LEAVE_ONE_OUT_SPEC_LEVELS = (
     SPEC_LEVEL_NO_JAVADOC,
@@ -357,6 +372,11 @@ def _make_patched_generate_spec(
             return result
 
         return raw_context_generate_spec
+
+    if level in SPECREPAIR_SPEC_LEVELS:
+        from autogpt.specrepair_adapter import patched_generate_spec
+
+        return patched_generate_spec(original, level, use_spec_verifier, use_self_clarification)
 
     def ablation_generate_spec(*args, **kwargs) -> dict:
         kwargs["use_spec_verifier"] = use_spec_verifier

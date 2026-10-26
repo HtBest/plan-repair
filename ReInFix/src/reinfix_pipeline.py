@@ -35,9 +35,11 @@ from spec_integration.pipeline_mode import (
     backend_name,
     is_spec_enabled,
     mode_label,
+    reads_backend_input,
     resolve_pipeline_mode,
     skipped_spec_result,
 )
+from spec_integration.specrepair_inputs import backend_input_spec_result, informal_plan_with_dependencies
 from spec_integration.spec_adapter import (
     get_spec_prompt_section,
     joern_project_name,
@@ -51,6 +53,7 @@ from spec_integration.spec_prompts import (
     build_patch_context_lines,
     build_patch_generation_prompt,
     build_react_prompt_template,
+    prompt_style,
     react_prompt_kwargs,
     save_injection_prompt_artifacts,
     save_prompt_section_artifact,
@@ -109,7 +112,7 @@ def _load_hyperparams(path: str) -> dict[str, Any]:
 
 def _load_dataset(path: Path) -> dict[str, Any]:
     with open(path, encoding="utf-8") as handle:
-        return json.load(f)
+        return json.load(handle)
 
 
 def _load_bug_list(path: Path) -> list[str]:
@@ -265,8 +268,31 @@ def run_single_bug(
     spec_artifact: str | None = None
     injection_artifacts: dict[str, str] = {}
     joern_proj = joern_project_name(project, bug_index)
+    style = prompt_style(pipeline_mode)
 
-    if use_spec:
+    if use_spec and reads_backend_input(pipeline_mode) and pipeline_mode != "informal_plan_deps":
+        # generated_specs / filtered_specs: shared backend input instead of the informal plan.
+        # Without a formal spec the bug is not run (NO_SPEC); Step 6 uses the baseline result.
+        spec_result = backend_input_spec_result(pipeline_mode, project, bug_index, max_spec_attempts)
+        if not spec_result.get("success"):
+            log("{}: not run ({})".format(pipeline_mode, spec_result.get("failure_reason")))
+            record_spec_failed(
+                project,
+                bug_index,
+                spec_result,
+                model,
+                time.monotonic() - t0,
+                started_at,
+                {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "cost_usd": 0.0},
+                backend=backend,
+                pipeline_mode=pipeline_mode,
+            )
+            return
+        checkout_path, joern_proj = ensure_bug_checkout(pipeline_mode, project, bug_index)
+        spec_section = get_spec_prompt_section(spec_result)
+        spec_artifact = save_prompt_section_artifact(exp_dir, bug_name, spec_section)
+        log("{} OK ({} chars); checkout {}; artifact: {}".format(pipeline_mode, len(spec_section), checkout_path, spec_artifact))
+    elif use_spec:
         spec_result = run_spec_for_dataset_bug(
             bug_name,
             entry,
@@ -319,6 +345,29 @@ def run_single_bug(
                 pipeline_mode=pipeline_mode,
             )
             return
+
+        if pipeline_mode == "informal_plan_deps":
+            spec_result = informal_plan_with_dependencies(spec_result, project, bug_index)
+            if not spec_result.get("success"):
+                log("Backend input missing: {}".format(spec_result.get("error")))
+                record_spec_failed(
+                    project,
+                    bug_index,
+                    spec_result,
+                    model,
+                    time.monotonic() - t0,
+                    started_at,
+                    {
+                        "prompt_tokens": prompt_tokens,
+                        "completion_tokens": completion_tokens,
+                        "total_tokens": prompt_tokens + completion_tokens,
+                        "cost_usd": round(cost_usd, 6),
+                    },
+                    backend=backend,
+                    pipeline_mode=pipeline_mode,
+                )
+                return
+            spec_section = get_spec_prompt_section(spec_result)
 
         spec_artifact = save_prompt_section_artifact(exp_dir, bug_name, spec_section)
         joern_proj = spec_result.get("joern_project_name") or joern_proj
@@ -398,10 +447,11 @@ def run_single_bug(
                     tool_names,
                     trigger_src,
                     err_msg,
+                    style=style,
                 )
             )
             react_prompt_preview = prompt.format(agent_scratchpad="")
-            if not verify_react_prompt_contains_spec(react_prompt_preview, spec_section):
+            if not verify_react_prompt_contains_spec(react_prompt_preview, spec_section, style):
                 raise RuntimeError(
                     "ReAct prompt missing verified behavioral spec (injection point 1)"
                 )
@@ -412,8 +462,9 @@ def run_single_bug(
                 patch_context,
                 "<root cause from ReAct>",
                 "<suggestion from ReAct>",
+                style=style,
             )
-            if not verify_patch_prompt_contains_spec(patch_prompt_sample, spec_section):
+            if not verify_patch_prompt_contains_spec(patch_prompt_sample, spec_section, style):
                 raise RuntimeError(
                     "Patch prompt missing verified behavioral spec (injection point 2)"
                 )
@@ -516,6 +567,7 @@ def run_single_bug(
                     patch_context,
                     str(root_cause),
                     str(suggestion),
+                    style=style,
                 )
             else:
                 prompt_patch = build_baseline_patch_generation_prompt(

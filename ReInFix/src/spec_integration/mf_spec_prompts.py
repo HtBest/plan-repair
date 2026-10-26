@@ -10,6 +10,7 @@ from spec_integration.mf_localization import (
     mf_primary_file_path,
 )
 from spec_integration.spec_prompts import (
+    DEFAULT_STYLE,
     PATCH_SPEC_HEADER,
     PATCH_SPEC_MARKER,
     REACT_SPEC_HEADER,
@@ -157,9 +158,10 @@ def react_prompt_kwargs(
     tool_names: str,
     trigger_src: str,
     err_msg: str,
+    style: dict[str, str] | None = None,
 ) -> dict[str, str]:
     return {
-        "react_spec_header": REACT_SPEC_HEADER,
+        "react_spec_header": (style or DEFAULT_STYLE)["react_header"],
         "spec_section": format_spec_section(spec_section),
         **_shared_react_fields(
             entry, joern_project_name, tool_descriptions, tool_names, trigger_src, err_msg
@@ -242,17 +244,20 @@ def build_patch_generation_prompt(
     root_cause: str,
     suggestion: str,
     function_count: int,
+    style: dict[str, str] | None = None,
 ) -> str:
+    style = style or DEFAULT_STYLE
     return (
         "You are an expert Java programmer generating multi-function patches.\n"
         "Bug context:\n{ctx}\n\n"
         "{patch_spec_header}:\n{spec}\n\n"
         "Root Cause: {rc}\n{sugg}\n\n"
-        "Follow the verified behavioral spec when generating the fix.\n"
+        "{instruction}\n"
         "{format_instructions}\n"
     ).format(
         ctx="\n".join(context_lines),
-        patch_spec_header=PATCH_SPEC_HEADER,
+        instruction=style["patch_instruction"],
+        patch_spec_header=style["patch_header"],
         spec=format_spec_section(spec_section),
         rc=str(root_cause).strip(),
         sugg=str(suggestion).strip(),
@@ -279,16 +284,17 @@ def build_baseline_patch_generation_prompt(
     )
 
 
-def verify_react_prompt_contains_spec(prompt_text: str, spec_section: str) -> bool:
+def verify_react_prompt_contains_spec(prompt_text: str, spec_section: str, style: dict[str, str] | None = None) -> bool:
     text = (prompt_text or "").strip()
     spec = format_spec_section(spec_section)
-    return REACT_SPEC_MARKER in text and spec in text
+    return (style or DEFAULT_STYLE)["react_marker"] in text and spec in text
 
 
-def verify_patch_prompt_contains_spec(prompt_text: str, spec_section: str) -> bool:
+def verify_patch_prompt_contains_spec(prompt_text: str, spec_section: str, style: dict[str, str] | None = None) -> bool:
     text = (prompt_text or "").strip()
     spec = format_spec_section(spec_section)
-    return PATCH_SPEC_MARKER in text and spec in text and PATCH_SPEC_HEADER in text
+    style = style or DEFAULT_STYLE
+    return style["patch_marker"] in text and spec in text and style["patch_header"] in text
 
 
 def verify_baseline_react_prompt_excludes_spec(prompt_text: str) -> bool:
