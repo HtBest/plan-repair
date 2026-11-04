@@ -109,7 +109,25 @@ In order:
 Output: filtered specs and an assessment log.
 
 Implementation (`specrepair/check.py`, `specrepair/assess.py`;
-`python -m specrepair.assess STEPS12_DIR STEP3_DIR BUG... --output OUT`):
+`python -m specrepair.assess STEPS12_DIR STEP3_DIR BUG... --output OUT [--rounds N]`):
+
+- Generation-check rounds, as in the previous system's spec verifier
+  (`--rounds`, default `SPECREPAIR_ROUNDS=3`; 1 = filter Step 3's specs
+  only). After round 1, methods with rejected clauses (failed checks or
+  contradicted) are regenerated: the Step 3 prompt plus the kept clauses,
+  the declared ghosts, and each rejected clause with its reason, the
+  assessor's explanation and the aspects with problems. Insufficient
+  evidence is not retried. The new clauses are merged after the kept ones
+  (a redeclared ghost or a second condition is dropped), everything is
+  checked again, and only the new clauses are assessed; the kept ones are
+  locked with their earlier verdicts. A round is accepted for a method only
+  if every locked clause is still kept and at least one clause is added;
+  otherwise the method stops. The feedback comes from Step 4 only: no ground
+  truth, no test or repair results. Step 3's output stays the first round,
+  and Step 6's `generated_specs` uses it; `filtered_specs` uses the final
+  round. Each round is logged in `rounds/round-N.json`, and the summary has
+  per-round counts and tokens. The number of rounds is a candidate ablation
+  (1 / 2 / 3).
 
 - Deterministic checks per clause: format and evidence links; Java syntax;
   purity (no assignment or increment; calls with mutating names are warnings);

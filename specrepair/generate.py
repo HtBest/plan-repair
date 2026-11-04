@@ -7,6 +7,8 @@ four-field format or `insufficient_evidence` with a reason. Every clause
 cites the evidence IDs it rests on; the citations are split off into a
 separate clause-to-evidence mapping. Format problems found by `spec.py` are
 sent back for up to MAX_REPAIRS corrections; whatever remains is recorded.
+Step 4 calls `generate_method` again with feedback on rejected clauses (later
+rounds); the output of this module is always the first round.
 
 Ground-truth fault locations and fixes are never read.
 """
@@ -114,10 +116,10 @@ def evidence_item(e: dict, label: str = "", limit: int = MAX_TEXT) -> str:
     return "[" + e["id"] + "] " + label + (" " + where if where else "") + note + "\n" + _clip(text, limit) + "\n\n"
 
 
-def prompt(context: dict, method: dict) -> str:
-    """The user message for one selected method."""
+def prompt(context: dict, method: dict, feedback: str = "") -> str:
+    """The user message for one selected method (`feedback`: Step 4's result of an earlier round)."""
     text, _ = evidence_text(context, method)
-    return text + "Write the specification of " + method["method"] + ". Answer with the JSON object only."
+    return text + feedback + "Write the specification of " + method["method"] + ". Answer with the JSON object only."
 
 
 def evidence_text(context: dict, method: dict) -> tuple[str, list[str]]:
@@ -258,9 +260,9 @@ def ask(messages: list[dict], model: str = MODEL) -> tuple[str, dict]:
     raise RuntimeError(str(last))
 
 
-def generate_method(context: dict, method: dict, model: str = MODEL) -> dict:
+def generate_method(context: dict, method: dict, model: str = MODEL, feedback: str = "") -> dict:
     """One generation attempt (plus format repairs) for one selected method."""
-    user = prompt(context, method)
+    user = prompt(context, method, feedback)
     messages = [{"role": "system", "content": SYSTEM + "\n\n" + EXAMPLE}, {"role": "user", "content": user}]
     log = {"method": method["method"], "model": model, "prompt_sha256": hashlib.sha256(user.encode()).hexdigest(),
            "prompt_chars": len(user), "attempts": []}

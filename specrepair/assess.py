@@ -17,10 +17,18 @@ Reads a bug's `context.json` (Step 2) and `specs.yaml` / `evidence.yaml`
    narrowly; the verdict then refers to the revised clause;
 3. final checks: revised clauses rerun the deterministic checks; supported
    clauses that pass the required checks are kept, everything else is
-   recorded as rejected or unresolved.
+   recorded as rejected or unresolved;
+4. later rounds (--rounds, default SPECREPAIR_ROUNDS=3; 1 = filter only):
+   methods with rejected clauses are regenerated (the Step 3 prompt plus this
+   step's reasons for the rejections) and only the new clauses go through
+   1-3. Kept clauses are locked; a round is accepted for a method only if it
+   keeps every locked clause and adds at least one, otherwise that method
+   stops. Insufficient evidence is not retried. The feedback comes from these
+   checks only. Step 3's output stays the first round.
 
 Writes OUT/<bug>/filtered-specs.yaml, filtered-evidence.yaml (clause IDs are
-renumbered; the log maps them back), assessment-log.json and summary.json.
+renumbered; the log maps them back), assessment-log.json, summary.json and
+rounds/round-N.json (each round's generation and assessment records).
 When no clause survives, the summary says `fallback: true` and the backends use
 their normal inputs. Kept clauses are evidence-checked context, not proven
 correct. Ground-truth fault locations and fixes are never read.
@@ -40,7 +48,7 @@ from typing import Any
 import yaml
 
 from .check import Javac, check_spec, declared, names, texts
-from .generate import MODEL, ask, canonical, dump, evidence_item, evidence_text
+from .generate import MODEL, ask, canonical, dump, evidence_item, evidence_text, generate_method
 from .spec import checkable, clauses, evidence_problems, load, problems
 from .tools import WORK, save
 
@@ -49,6 +57,7 @@ ASPECTS = ("evidence_support", "intended_behaviour", "state_usage", "consistency
 EVALUATED_AT = {"requires": "method entry", "condition": "normal return (ret = return value)",
                 "internal-conditions": "the anchored statement", "signals": "method entry; the method must then throw"}
 MAX_ATTEMPTS = 2
+ROUNDS = int(os.environ.get("SPECREPAIR_ROUNDS", "3"))   # generation-check rounds; 1 = filter only
 
 SYSTEM = """You assess candidate specification clauses of one Java method for an automated program repair tool.
 The program contains a bug. The method's implementation is the code under repair: structural context only, never an
@@ -115,7 +124,7 @@ def _summary(det: dict) -> str:
     return "\n  ".join(lines)
 
 
-def prompt(context: dict, spec: dict, links: dict, det: dict) -> str:
+def prompt(context: dict, spec: dict, links: dict, det: dict, locked: frozenset = frozenset()) -> str:
     method = next((m for m in context["methods"] if m["method"] == spec["method"]), None)
     text, shown = evidence_text(context, method) if method else ("TARGET METHOD: " + spec["method"] + " (not among the selected methods)\n\n", [])
     ev = {e["id"]: e for e in context["evidence"]}
@@ -123,12 +132,16 @@ def prompt(context: dict, spec: dict, links: dict, det: dict) -> str:
     text += "".join(evidence_item(ev[r], "Cited evidence", 3000) for r in cited)
     text += "SPECIFICATION UNDER ASSESSMENT (extended four-field format)\n" + dump([spec]) + "\n"
     for cid, field, clause in clauses(spec):
+        if cid in locked:
+            text += ("CLAUSE " + cid + " (" + field + ", kept in an earlier round; context only, do not assess)\n"
+                     + (clause.rstrip() + "\n" if isinstance(clause, str) else dump(clause, many=False)) + "\n")
+            continue
         text += ("CLAUSE " + cid + " (" + field + ", evaluated at " + EVALUATED_AT[field] + ")\n"
                  + (clause.rstrip() + "\n" if isinstance(clause, str) else dump(clause, many=False)) + "Cites: " + ", ".join(links.get(cid, [])) + "\n"
                  + "Deterministic checks: " + _summary(det["clauses"].get(cid, {})) + "\n\n")
     if det.get("notes"):
         text += "Spec-level notes: " + "; ".join(det["notes"]) + "\n\n"
-    return text + "Assess every clause (" + ", ".join(cid for cid, _, _ in clauses(spec)) + "). Answer with the JSON object only."
+    return text + "Assess every clause (" + ", ".join(cid for cid, _, _ in clauses(spec) if cid not in locked) + "). Answer with the JSON object only."
 
 
 # --- answers -------------------------------------------------------------------------
@@ -205,10 +218,10 @@ def replace(spec: dict, cid: str, body: Any) -> dict:
 
 # --- per method -----------------------------------------------------------------------
 
-def assess_method(context: dict, spec: dict, links: dict, det: dict, model: str) -> dict:
-    """One assessor conversation for one method spec."""
-    ids = [cid for cid, _, _ in clauses(spec)]
-    user = prompt(context, spec, links, det)
+def assess_method(context: dict, spec: dict, links: dict, det: dict, model: str, locked: frozenset = frozenset()) -> dict:
+    """One assessor conversation for one method spec (`locked` clauses are not assessed again)."""
+    ids = [cid for cid, _, _ in clauses(spec) if cid not in locked]
+    user = prompt(context, spec, links, det, locked)
     messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
     log = {"model": model, "prompt_sha256": hashlib.sha256(user.encode()).hexdigest(), "prompt_chars": len(user), "attempts": []}
     verdicts: dict[str, dict] = {}
@@ -222,6 +235,8 @@ def assess_method(context: dict, spec: dict, links: dict, det: dict, model: str)
         record = {"usage": usage, "seconds": round(time.monotonic() - started, 1), "response": raw}
         try:
             answer = json.loads(raw)
+            if isinstance(answer, dict) and isinstance(answer.get("clauses"), list):
+                answer["clauses"] = [c for c in answer["clauses"] if not (isinstance(c, dict) and c.get("id") in locked)]
             found = answer_problems(answer, ids)
         except (ValueError, TypeError) as exc:
             answer, found = None, ["answer is not JSON: " + str(exc)[:200]]
@@ -359,6 +374,148 @@ def finish(context: dict, spec: dict, links: dict, det: dict | None, assessed: d
     return record
 
 
+# --- later rounds ------------------------------------------------------------------------
+
+FIELDS = ("requires", "condition", "internal-conditions", "signals")
+
+
+def rejected(record: dict) -> list[dict]:
+    """Clause rows worth another round: failed checks or contradicted (insufficient evidence is not retried)."""
+    return [row for row in record.get("clauses") or [] if row["decision"] == "rejected"]
+
+
+def _declared(text: str) -> set[str]:
+    try:
+        return declared(text) if text else set()
+    except Exception:
+        return set()
+
+
+def _show(clause: Any) -> str:
+    return clause.strip() if isinstance(clause, str) else json.dumps(clause, ensure_ascii=False)
+
+
+def feedback(record: dict) -> str:
+    """This step's result for one method, added to the next round's generation prompt (no ground truth, no test runs)."""
+    kept = record.get("filtered") or {"method": record["method"]}
+    parts = ["RESULT OF THE PREVIOUS ROUND (automatic checks and an evidence assessment of your earlier answer)\n"]
+    if clauses(kept):
+        parts.append("Kept clauses; they stay as they are, do not repeat them:\n" + dump([kept]))
+        ghosts = sorted(_declared(kept.get("pre-ghost") or "") | _declared(kept.get("post-ghost") or ""))
+        if ghosts:
+            parts.append("Ghost variables already declared (use them, do not declare them again): " + ", ".join(ghosts) + "\n")
+        if kept.get("condition") not in (None, "", {}):
+            parts.append("A condition is already kept: leave condition empty.\n")
+    else:
+        parts.append("No clause was kept.\n")
+    parts.append("Rejected clauses:\n")
+    for row in rejected(record):
+        judged = (row.get("revision") or {}).get("clause", row["clause"])
+        assessment = row.get("assessment") or {}
+        aspects = [k for k, v in (assessment.get("aspects") or {}).items() if v == "problem"]
+        parts.append("- " + row["field"] + ": " + _show(judged) + "\n  reason: " + row["reason"]
+                     + ("\n  assessor: " + str(assessment["explanation"])[:600] if assessment.get("explanation") else "")
+                     + ("\n  aspects with problems: " + ", ".join(aspects) if aspects else "") + "\n")
+    parts.append("Write replacement clauses only where the evidence supports a corrected clause and leave the other fields "
+                 "empty; answer insufficient_evidence if no replacement is supported. Do not weaken a clause into a trivial "
+                 "or uninformative one just to pass the checks.\n\n")
+    return "".join(parts)
+
+
+def merge(base: dict, base_links: dict, new: dict, new_links: dict) -> tuple[dict, dict, frozenset, list[str]]:
+    """Kept clauses (first in each field, so their IDs stay) plus a new round's clauses -> (spec, links, locked IDs, notes)."""
+    out: dict = {"method": base["method"]}
+    notes: list[str] = []
+    if "insufficient_evidence" in new:
+        new = {"method": new["method"]}
+    lines = [line for line in (base.get("import") or "").splitlines() if line.strip()]
+    lines += [line for line in (new.get("import") or "").splitlines() if line.strip() and line.strip() not in {x.strip() for x in lines}]
+    if lines:
+        out["import"] = "\n".join(lines)
+    taken = _declared(base.get("pre-ghost") or "") | _declared(base.get("post-ghost") or "")
+    for ghost in ("pre-ghost", "post-ghost"):
+        added = []
+        for statement in (s.strip() + ";" for s in (new.get(ghost) or "").split(";") if s.strip()):
+            names_ = _declared(statement)
+            if names_ & taken:
+                notes.append("new " + ghost + " dropped, already declared: " + statement)
+                continue
+            taken |= names_
+            added.append(statement)
+        text = "\n".join(t for t in [(base.get(ghost) or "").strip()] + added if t)
+        if text:
+            out[ghost] = text
+    entries = []
+    for field in FIELDS:
+        for source, source_links, is_base in ((base, base_links, True), (new, new_links, False)):
+            for cid, f, clause in clauses(source):
+                if f != field:
+                    continue
+                if field == "condition" and any(e[0] == "condition" for e in entries):
+                    notes.append("new condition dropped: a condition is already kept")
+                    continue
+                entries.append((field, clause, source_links.get(cid) or [], is_base))
+    for field, clause, _, _ in entries:
+        if field == "condition":
+            out["condition"] = clause
+        else:
+            out.setdefault(field, []).append(clause)
+    links, locked = {}, set()
+    for (cid, _, _), (_, _, refs, is_base) in zip(clauses(out), entries):
+        links[cid] = list(refs)
+        if is_base:
+            locked.add(cid)
+    return out, links, frozenset(locked), notes
+
+
+def locked_verdicts(record: dict) -> dict:
+    """The verdicts of a record's kept clauses, under their IDs in the filtered spec (the next round's locked IDs)."""
+    return {row["filtered_id"]: dict(row["assessment"] or {}, id=row["filtered_id"], revision=None)
+            for row in record.get("clauses") or [] if row["decision"] == "kept" and row.get("filtered_id")}
+
+
+def kept_count(record: dict) -> int:
+    return sum(row["decision"] == "kept" for row in record.get("clauses") or [])
+
+
+def improves(old: dict, new: dict) -> bool:
+    """Accept a new round for a method only if it keeps every locked clause and adds at least one."""
+    rows = new.get("clauses") or []
+    return all(row["decision"] == "kept" for row in rows if row.get("locked")) and kept_count(new) > kept_count(old)
+
+
+def run_round(context: dict, specs: list[dict], method_links: list[dict], javac: Javac | None, unavailable: str, model: str,
+              parallel: int, require_typecheck: bool, locked: list[frozenset] | None = None,
+              verdicts: list[dict] | None = None) -> list[dict]:
+    """Steps 4.1-4.3 for a list of method specs; locked clauses are rechecked but not assessed again."""
+    locked = locked or [frozenset()] * len(specs)
+    verdicts = verdicts or [{}] * len(specs)
+    # javac runs one at a time (sequential here and in finish); assessor requests run in parallel.
+    dets = [None if "insufficient_evidence" in s else check_spec(s, l, context, javac, unavailable) for s, l in zip(specs, method_links)]
+    with ThreadPoolExecutor(parallel) as pool:
+        assessed = list(pool.map(lambda i: None if dets[i] is None else
+                                 assess_method(context, specs[i], method_links[i], dets[i], model, locked[i]), range(len(specs))))
+    for a, v in zip(assessed, verdicts):
+        if a is not None:
+            a["verdicts"].update(v)
+    records = [finish(context, s, l, d, a, javac, unavailable, require_typecheck) for s, l, d, a in zip(specs, method_links, dets, assessed)]
+    for record, ids in zip(records, locked):
+        for row in record["clauses"]:
+            row["locked"] = row["id"] in ids
+    return records
+
+
+def _usage(logs: list[dict]) -> dict:
+    usage = [a.get("usage", {}) for log in logs for a in (log or {}).get("attempts") or []]
+    return {"requests": len(usage), "prompt_tokens": sum(u.get("prompt_tokens", 0) for u in usage),
+            "completion_tokens": sum(u.get("completion_tokens", 0) for u in usage)}
+
+
+def _add(total: dict, part: dict) -> None:
+    for key, value in part.items():
+        total[key] = total.get(key, 0) + value
+
+
 # --- per bug -------------------------------------------------------------------------------
 
 def compiler(context: dict, bug: str, work: Path) -> tuple[Javac | None, str]:
@@ -379,8 +536,8 @@ def compiler(context: dict, bug: str, work: Path) -> tuple[Javac | None, str]:
 
 
 def assess(context_path: Path, step3: Path, output: Path, model: str = MODEL, parallel: int = 6,
-           use_javac: bool = True, require_typecheck: bool = False) -> dict:
-    """Step 4 for one bug."""
+           use_javac: bool = True, require_typecheck: bool = False, rounds: int = ROUNDS) -> dict:
+    """Step 4 for one bug: round 1 filters Step 3's specs, later rounds regenerate rejected clauses with feedback."""
     context = json.loads(context_path.read_text())
     specs = load((step3 / "specs.yaml").read_text()) if (step3 / "specs.yaml").exists() else []
     links = yaml.safe_load((step3 / "evidence.yaml").read_text()) if (step3 / "evidence.yaml").exists() else {}
@@ -388,18 +545,55 @@ def assess(context_path: Path, step3: Path, output: Path, model: str = MODEL, pa
     output.mkdir(parents=True, exist_ok=True)
     javac, unavailable = compiler(context, context["bug_id"], output / "javac") if use_javac else (None, "disabled (--no-javac)")
     started = time.monotonic()
-    method_links = [links.get(s["method"]) or {} for s in specs]
-    # javac runs one at a time (sequential here and in finish); assessor requests run in parallel.
-    dets = [None if "insufficient_evidence" in s else check_spec(s, l, context, javac, unavailable) for s, l in zip(specs, method_links)]
-    with ThreadPoolExecutor(parallel) as pool:
-        assessed = list(pool.map(lambda i: None if dets[i] is None else assess_method(context, specs[i], method_links[i], dets[i], model),
-                                 range(len(specs))))
-    records = [finish(context, s, l, d, a, javac, unavailable, require_typecheck) for s, l, d, a in zip(specs, method_links, dets, assessed)]
+    records = run_round(context, specs, [links.get(s["method"]) or {} for s in specs], javac, unavailable, model, parallel, require_typecheck)
+    for record in records:
+        record["round"] = 1
+    total: dict = {}
+    first = _usage([r.get("assessment") for r in records])
+    _add(total, first)
+    history = [dict(round=1, methods_assessed=len(records), clauses_kept=sum(map(kept_count, records)), **first)]
+    save(output / "rounds" / "round-1.json", {"round": 1, "methods": records})
+    methods = {m["method"]: m for m in context["methods"]}
+    active = [i for i, r in enumerate(records) if rejected(r) and r["method"] in methods]
+    for number in range(2, max(rounds, 1) + 1):
+        if not active:
+            break
+        with ThreadPoolExecutor(parallel) as pool:
+            generated = list(pool.map(lambda i: generate_method(context, methods[records[i]["method"]], model, feedback(records[i])), active))
+        todo, round_specs, round_links, round_locked, round_verdicts = [], [], [], [], []
+        for i, g in zip(active, generated):
+            if g["spec"] is None:
+                continue
+            spec, spec_links, locked, notes = merge(records[i].get("filtered") or {"method": records[i]["method"]},
+                                                    records[i].get("filtered_evidence") or {}, g["spec"], g["evidence"] or {})
+            g["log"]["merge_notes"], g["log"]["rationale"] = notes, g["rationale"]
+            if len(clauses(spec)) == len(locked):
+                continue
+            todo.append(i)
+            round_specs.append(spec)
+            round_links.append(spec_links)
+            round_locked.append(locked)
+            round_verdicts.append(locked_verdicts(records[i]))
+        results = run_round(context, round_specs, round_links, javac, unavailable, model, parallel, require_typecheck,
+                            round_locked, round_verdicts)
+        accepted, active = [], []
+        for i, new in zip(todo, results):
+            new["round"] = number
+            if improves(records[i], new):
+                records[i] = new
+                accepted.append(new["method"])
+                if rejected(new):
+                    active.append(i)
+        used = _usage([g["log"] for g in generated] + [r.get("assessment") for r in results])
+        _add(total, used)
+        history.append(dict(round=number, methods_regenerated=len(generated), methods_assessed=len(todo), methods_accepted=len(accepted),
+                            clauses_kept=sum(map(kept_count, records)), **used))
+        save(output / "rounds" / ("round-%d.json" % number),
+             {"round": number, "generation": [g["log"] for g in generated], "methods": results, "accepted": accepted})
     filtered = [r["filtered"] for r in records if r.get("filtered")]
     (output / "filtered-specs.yaml").write_text(dump(filtered) if filtered else "")
     (output / "filtered-evidence.yaml").write_text(dump({r["method"]: r["filtered_evidence"] for r in records if r.get("filtered")}, many=False) if filtered else "")
     rows = [row for r in records for row in r["clauses"]]
-    usage = [a.get("usage", {}) for r in records for a in ((r.get("assessment") or {}).get("attempts") or [])]
     without_spec = sorted({m["method"] for m in context["methods"]} - {s["method"] for s in specs})
     summary = {"bug_id": context["bug_id"], "model": model, "javac": unavailable or "used",
                "methods": len(records), "methods_with_kept_clauses": len(filtered),
@@ -409,9 +603,7 @@ def assess(context_path: Path, step3: Path, output: Path, model: str = MODEL, pa
                "revised": sum(row["revision"] is not None for row in rows),
                "deterministic": {s: sum((row["deterministic"] or {}).get("status") == s for row in rows) for s in ("pass", "fail", "unknown", "skipped")},
                "verdicts": {v: sum((row["assessment"] or {}).get("verdict") == v for row in rows) for v in VERDICTS},
-               "fallback": not filtered, "requests": len(usage),
-               "prompt_tokens": sum(u.get("prompt_tokens", 0) for u in usage),
-               "completion_tokens": sum(u.get("completion_tokens", 0) for u in usage),
+               "fallback": not filtered, "max_rounds": rounds, "rounds": history, **total,
                "seconds": round(time.monotonic() - started)}
     save(output / "assessment-log.json", {"summary": summary, "methods": records, "methods_without_candidate_spec": without_spec,
                                           "note": "Deterministic checks and an evidence assessment; not a proof of correctness. "
@@ -430,6 +622,7 @@ def main(argv=None):
     parser.add_argument("--parallel", type=int, default=6, help="assessor requests in parallel")
     parser.add_argument("--no-javac", action="store_true", help="skip the compile checks (scope/symbols/types become unknown)")
     parser.add_argument("--require-typecheck", action="store_true", help="keep only clauses whose compile check passed")
+    parser.add_argument("--rounds", type=int, default=ROUNDS, help="generation-check rounds (1 = filter Step 3's specs only)")
     args = parser.parse_args(argv)
     for bug in args.bugs:
         if (args.output / bug / "summary.json").exists():
@@ -437,7 +630,7 @@ def main(argv=None):
             continue
         try:
             result = assess(args.steps12 / bug / "context.json", args.step3 / bug, args.output / bug, args.model, args.parallel,
-                            not args.no_javac, args.require_typecheck)
+                            not args.no_javac, args.require_typecheck, args.rounds)
         except Exception as exc:
             result = {"bug_id": bug, "status": "FAILED", "error": str(exc)[:1500]}
             save(args.output / bug / "failure.json", result)

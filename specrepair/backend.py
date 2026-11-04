@@ -7,8 +7,8 @@ section) for the configurations that add context to a backend:
 
 - informal_plan_deps: the dependency context only; the backend appends it to
   its own informal plan;
-- generated_specs:    Step 3 candidate specs (unfiltered) + dependency context;
-- filtered_specs:     Step 4 filtered specs + dependency context.
+- generated_specs:    Step 3 candidate specs (first round, unfiltered) + dependency context;
+- filtered_specs:     Step 4 filtered specs (after all its rounds) + dependency context.
 
 The structure holds method identities (signature, file, lines, declaration),
 the spec of each method, the dependency context (selected methods, their

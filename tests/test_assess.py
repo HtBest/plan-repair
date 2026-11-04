@@ -5,7 +5,7 @@ import subprocess
 
 import pytest
 
-from specrepair.assess import answer_problems, filter_method, prompt
+from specrepair.assess import answer_problems, feedback, filter_method, improves, locked_verdicts, merge, prompt, rejected
 from specrepair.check import Javac, check_spec, declared, javac_errors, logic, names, render, truth
 from specrepair.source import SourceIndex
 from specrepair.spec import problems
@@ -123,6 +123,40 @@ def test_ghosts_are_kept_only_when_a_kept_clause_uses_them():
     record = filter_method(CONTEXT, spec, links(spec), None, "test", "none", False,
                            {"verdicts": {"condition": {"id": "condition", "verdict": "supported"}}})
     assert record["filtered"]["pre-ghost"] == "int before = this.items.size();"
+
+
+def test_rejected_clauses_are_fed_back_and_kept_ones_locked():
+    spec = {"method": "shop.Cart.total()", "pre-ghost": "int before = this.items.size();",
+            "requires": ["this.pricing != null", "this.items != null"], "condition": "ret >= before"}
+    verdicts = {"requires[1]": {"id": "requires[1]", "verdict": "supported", "evidence": [DOC]},
+                "requires[2]": {"id": "requires[2]", "verdict": "contradicted", "explanation": "items may be null",
+                                "aspects": {"null_check": "problem"}},
+                "condition": {"id": "condition", "verdict": "insufficient_evidence"}}
+    record = filter_method(CONTEXT, spec, links(spec), None, "test", "none", False, {"verdicts": verdicts})
+    assert [row["id"] for row in rejected(record)] == ["requires[2]"]
+    text = feedback(record)
+    assert "this.pricing != null" in text and "items may be null" in text and "null_check" in text
+    assert "ret >= before" not in text          # insufficient evidence is not retried
+    assert locked_verdicts(record) == {"requires[1]": {"id": "requires[1]", "verdict": "supported", "aspects": None,
+                                                       "explanation": None, "evidence": [DOC], "revision": None}}
+    base = {"method": "shop.Cart.total()", "pre-ghost": "int before = this.items.size();",
+            "requires": ["this.pricing != null"], "condition": "ret >= before"}
+    new = {"method": "shop.Cart.total()", "pre-ghost": "int before = 0; int n = this.items.size();",
+           "requires": ["this.items.size() >= n"], "condition": "ret >= n"}
+    merged, merged_links, locked, notes = merge(base, {"requires[1]": [DOC], "condition": [DOC]}, new,
+                                                {"requires[1]": ["code:shop.Cart.total()"], "condition": [DOC]})
+    assert merged["requires"] == ["this.pricing != null", "this.items.size() >= n"] and merged["condition"] == "ret >= before"
+    assert merged["pre-ghost"] == "int before = this.items.size();\nint n = this.items.size();"
+    assert locked == {"requires[1]", "condition"} and len(notes) == 2
+    assert merged_links == {"requires[1]": [DOC], "requires[2]": ["code:shop.Cart.total()"], "condition": [DOC]}
+
+
+def test_a_round_is_accepted_only_when_it_keeps_locked_clauses_and_adds_one():
+    old = {"clauses": [{"decision": "kept"}, {"decision": "rejected"}]}
+    better = {"clauses": [{"decision": "kept", "locked": True}, {"decision": "kept", "locked": False}]}
+    lost = {"clauses": [{"decision": "rejected", "locked": True}, {"decision": "kept", "locked": False}, {"decision": "kept"}]}
+    same = {"clauses": [{"decision": "kept", "locked": True}, {"decision": "rejected", "locked": False}]}
+    assert improves(old, better) and not improves(old, lost) and not improves(old, same)
 
 
 def test_assessor_answers_are_validated_and_prompt_shows_checks():
