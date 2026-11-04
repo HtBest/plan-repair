@@ -61,7 +61,7 @@ def extract_dict_from_response(response_content: str) -> dict[str, Any]:
     return {}
 
 
-def normalize_llm_response_dict(raw: dict[str, Any]) -> dict[str, Any]:
+def normalize_llm_response_dict(raw: dict[str, Any], log: bool = True) -> dict[str, Any]:
     """Coerce common alternate LLM JSON shapes into the RepairAgent schema.
 
     Some models return {"command": "read_range", "params": {...}} instead of
@@ -112,7 +112,7 @@ def normalize_llm_response_dict(raw: dict[str, Any]) -> dict[str, Any]:
         command["args"] = {}
 
     normalized = {"thoughts": str(thoughts), "command": command}
-    if normalized != {"thoughts": data.get("thoughts"), "command": data.get("command")}:
+    if log and normalized != {"thoughts": data.get("thoughts"), "command": data.get("command")}:
         logger.info(
             "Normalized alternate LLM response format to command.name/args "
             "(command={})".format(command.get("name"))

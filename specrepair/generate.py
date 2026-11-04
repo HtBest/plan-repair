@@ -343,7 +343,12 @@ def main(argv=None):
         if (args.output / bug / "summary.json").exists():
             print(json.dumps({"bug_id": bug, "skipped": "already generated"}), flush=True)
             continue
-        print(json.dumps(generate(args.steps12 / bug / "context.json", args.output / bug, args.model, args.parallel)), flush=True)
+        try:
+            result = generate(args.steps12 / bug / "context.json", args.output / bug, args.model, args.parallel)
+        except Exception as exc:
+            result = {"bug_id": bug, "status": "FAILED", "error": str(exc)[:1500]}
+            save(args.output / bug / "failure.json", result)
+        print(json.dumps(result), flush=True)
 
 
 if __name__ == "__main__":

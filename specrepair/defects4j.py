@@ -34,7 +34,11 @@ def d4j_env() -> dict:
     return env
 
 
-def d4j(args: list[str], cwd: Path, timeout: int = 900):
+# Defects4J commands; SPECREPAIR_D4J_TIMEOUT (seconds) for slow file systems (e.g. SVN checkouts of Chart).
+D4J_TIMEOUT = int(os.environ.get("SPECREPAIR_D4J_TIMEOUT", "900"))
+
+
+def d4j(args: list[str], cwd: Path, timeout: int = D4J_TIMEOUT):
     return run([str(tool_path("defects4j"))] + args, cwd=cwd, env=d4j_env(), timeout=timeout)
 
 

@@ -25,6 +25,18 @@ CommandName = str
 CommandArgs = dict[str, str]
 AgentThoughts = dict[str, Any]
 
+
+def history_command_dict(content: str) -> dict[str, Any]:
+    """An assistant message from the history in the command.name/args schema.
+
+    The history keeps the raw model text. Models that answer in an alternate shape
+    (e.g. {"command": "read_range", "arguments": {...}}) are normalized when executed;
+    without normalizing here too, their commands would be invisible to the read-files,
+    repetition and stagnation bookkeeping, and the agent would loop.
+    """
+    raw = extract_dict_from_response(content)
+    return normalize_llm_response_dict(raw, log=False) if raw else raw
+
 # Commands that only gather context — looping on these burns budget without fixing.
 INFO_GATHERING_COMMANDS = frozenset({
     "read_range",
@@ -456,7 +468,7 @@ please use the indicated format and produce a list, like this:
             if msg.role != "assistant":
                 continue
             try:
-                command_dict = extract_dict_from_response(msg.content)
+                command_dict = history_command_dict(msg.content)
                 if not self.validate_command_parsing(command_dict):
                     continue
                 fp = self._command_fingerprint(command_dict)
@@ -543,7 +555,7 @@ please use the indicated format and produce a list, like this:
             skip_next = False
             msg = messages_history[i]
             if msg.role == "assistant":
-                command_dict = extract_dict_from_response(msg.content)
+                command_dict = history_command_dict(msg.content)
                 if not self.validate_command_parsing(command_dict):
                     continue
                 if command_dict["command"]["name"] == command_name:
@@ -579,7 +591,7 @@ please use the indicated format and produce a list, like this:
             skip_next = False
             msg = messages_history[i]
             if msg.role == "assistant":
-                command_dict = extract_dict_from_response(msg.content)
+                command_dict = history_command_dict(msg.content)
                 if not self.validate_command_parsing(command_dict):
                     continue
                 if command_dict["command"]["name"] == command_name:
@@ -602,7 +614,7 @@ please use the indicated format and produce a list, like this:
         for i in range(len(messages_history)):
             msg = messages_history[i]
             if msg.role == "assistant" and not msg.content.startswith("## As RepairAgentv0.5.0, this is the last command I have called in response to the users' input"):
-                command_dict = extract_dict_from_response(msg.content)
+                command_dict = history_command_dict(msg.content)
                 try:
                     commands_history.append(command_dict["command"]["name"] + " , Your reasoning for calling this command was: '{}'".format(
                             command_dict["thoughts"]
@@ -622,7 +634,7 @@ please use the indicated format and produce a list, like this:
             skip_next = False
             msg = messages_history[i]
             if msg.role == "assistant":
-                command_dict = extract_dict_from_response(msg.content)
+                command_dict = history_command_dict(msg.content)
                 if not self.validate_command_parsing(command_dict):
                     continue
                 if command_dict["command"]["name"] in command_names:
@@ -657,7 +669,7 @@ please use the indicated format and produce a list, like this:
             msg = messages_history[i]
             if msg.role == "assistant" and not msg.content.startswith("## As RepairAgentv0.5.0, this is the last command I have called in response to the users' input"):
                 try:
-                    command_dict = extract_dict_from_response(msg.content)
+                    command_dict = history_command_dict(msg.content)
                     command_name = command_dict["command"]["name"]
 
                     if i < len(messages_history) - 1:
@@ -683,7 +695,7 @@ please use the indicated format and produce a list, like this:
             skip_next = False
             msg = messages_history[i]
             if msg.role == "assistant" and not msg.content.startswith("## As RepairAgentv0.5.0, this is the last command I have called in response to the users' input"):
-                command_dict = extract_dict_from_response(msg.content)
+                command_dict = history_command_dict(msg.content)
                 if not self.validate_command_parsing(command_dict):
                     continue
                 if command_dict["command"]["name"] == command_name:
@@ -712,7 +724,7 @@ please use the indicated format and produce a list, like this:
             skip_next = False
             msg = messages_history[i]
             if msg.role == "assistant" :
-                command_dict = extract_dict_from_response(msg.content)
+                command_dict = history_command_dict(msg.content)
                 if not self.validate_command_parsing(command_dict):
                     continue
                 if command_dict["command"]["name"] == command_name:
@@ -743,7 +755,7 @@ please use the indicated format and produce a list, like this:
             skip_next = False
             msg = messages_history[i]
             if msg.role == "assistant" :
-                command_dict = extract_dict_from_response(msg.content)
+                command_dict = history_command_dict(msg.content)
                 if not self.validate_command_parsing(command_dict):
                     continue
                 if command_dict["command"]["name"] == command_name:
@@ -768,7 +780,7 @@ please use the indicated format and produce a list, like this:
         for i in range(len(messages_history)):
             msg = messages_history[i]    
             if msg.role == "assistant" and not msg.content.startswith("## As RepairAgentv0.5.0, this is the last command I have called in response to the users' input"):
-                command_dict = extract_dict_from_response(msg.content)
+                command_dict = history_command_dict(msg.content)
                 if not self.validate_command_parsing(command_dict):
                     continue
                 if command_dict["command"]["name"] == "extract_test_code":
@@ -787,7 +799,7 @@ please use the indicated format and produce a list, like this:
         for i in range(len(messages_history)):
             msg = messages_history[i]
             if msg.role == "assistant" and not msg.content.startswith("## As RepairAgentv0.5.0, this is the last command I have called in response to the users' input"):
-                command_dict = extract_dict_from_response(msg.content)
+                command_dict = history_command_dict(msg.content)
                 if not self.validate_command_parsing(command_dict):
                     continue
                 if command_dict["command"]["name"] == "express_hypothesis":

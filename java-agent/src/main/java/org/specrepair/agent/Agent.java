@@ -9,8 +9,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.security.ProtectionDomain;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.jar.JarFile;
 
 import org.objectweb.asm.ClassReader;
@@ -65,19 +68,45 @@ public final class Agent {
                 project.add(line.trim().replace('.', '/'));
             }
         }
-        instrumentation.addTransformer(new Transformer(project));
+        // Once the jar is on the bootstrap path, the transformer resolves from there, not from this (app) loader:
+        // load it there explicitly; a direct reference would cross the two loaders and fail with IllegalAccessError.
+        try {
+            Class<?> transformer = Class.forName("org.specrepair.agent.Agent$Transformer", true, null);
+            instrumentation.addTransformer((ClassFileTransformer) transformer.getConstructor(Set.class).newInstance(project));
+        } catch (ReflectiveOperationException e) {
+            throw new IOException(e);
+        }
     }
 
-    static final class Transformer implements ClassFileTransformer {
+    public static final class Transformer implements ClassFileTransformer {
+        private static final String RECORDER = "org.specrepair.agent.CallRecorder";
         private final Set<String> project;
+        private final Map<ClassLoader, Boolean> sees = Collections.synchronizedMap(new WeakHashMap<ClassLoader, Boolean>());
 
-        Transformer(Set<String> project) {
+        public Transformer(Set<String> project) {
             this.project = project;
+        }
+
+        /** Isolating loaders (e.g. Ant's, running project code during a build) may not see the bootstrap recorder. */
+        private boolean seesRecorder(ClassLoader loader) {
+            if (loader == null) {
+                return true;
+            }
+            Boolean known = sees.get(loader);
+            if (known == null) {
+                try {
+                    known = Class.forName(RECORDER, false, loader) == Class.forName(RECORDER, false, null);
+                } catch (ClassNotFoundException | LinkageError e) {
+                    known = false;
+                }
+                sees.put(loader, known);
+            }
+            return known;
         }
 
         @Override
         public byte[] transform(ClassLoader loader, String name, Class<?> redefined, ProtectionDomain domain, byte[] bytes) {
-            if (name == null || redefined != null || !project.contains(name)) {
+            if (name == null || redefined != null || !project.contains(name) || !seesRecorder(loader)) {
                 return null;
             }
             try {
