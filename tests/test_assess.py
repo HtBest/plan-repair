@@ -209,3 +209,15 @@ def test_internal_conditions_compile_at_their_anchor(javac):
     result = check_spec(spec, None, None, javac)["clauses"]
     assert [result["internal[%d]" % i]["status"] for i in range(1, 5)] == ["pass", "pass", "fail", "fail"]
     assert "does not occur" in result["internal[4]"]["checks"]["context"]["problems"][0]
+
+
+def test_short_location_method_names_resolve_to_the_full_signature(javac):
+    full = "shop.Discount.price(shop.Cart.Item)"
+    assert javac.resolve("price", "shop/Discount.java") == javac.resolve("Discount.price(Item)") == full
+    assert javac.resolve("price") == "price"          # also shop.Pricing.price: ambiguous, left as given
+    assert javac.resolve("noSuchMethod") == "noSuchMethod"
+    spec = {"method": "shop.Discount.price(shop.Cart.Item)", "internal-conditions": [
+        {"location": {"file": "shop/Discount.java", "method": "price", "anchor": "return cents - cents / 10;", "position": "before"},
+         "when": "true", "condition": "cents >= 1000"}]}
+    assert check_spec(spec, None, None, javac)["clauses"]["internal[1]"]["status"] == "pass"
+    assert spec["internal-conditions"][0]["location"]["method"] == full

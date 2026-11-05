@@ -481,6 +481,21 @@ class Javac:
             unit.add(node.end_byte, lines)
         return None
 
+    def resolve(self, name: str, file: Any = None) -> str:
+        """The full signature for a location method given by simple name, Class.name or with simple parameter
+        types, when exactly one method of the checkout (in `file`, if given) matches; otherwise `name` itself."""
+        if name in self.index.methods:
+            return name
+        short = name.split("(")[0].strip()
+        found = [s for s in self.index.methods if s.split("(")[0] == short or s.split("(")[0].endswith("." + short)]
+        if len(found) > 1 and isinstance(file, str) and file.strip():
+            wanted = file.strip().replace("\\", "/").lstrip("/")
+            found = [s for s in found if str(self.index.methods[s].file).replace("\\", "/").endswith(wanted)] or found
+        if len(found) > 1 and "(" in name:
+            count = len([p for p in name.split("(", 1)[1].rstrip(")").split(",") if p.strip()])
+            found = [s for s in found if len([p for p in s.split("(", 1)[1].rstrip(")").split(",") if p.strip()]) == count]
+        return found[0] if len(found) == 1 else name
+
     def anchor(self, clause: dict) -> tuple[Any, int, int] | str:
         """(method, anchor start, anchor end) in the source text, or why it is not found.
 
@@ -746,6 +761,12 @@ def check_spec(spec: dict, links: dict | None, context: dict | None, javac: Java
     where = str(spec.get("method", "?"))
     if "insufficient_evidence" in spec:
         return {"clauses": {}, "notes": problems(spec)}
+    if javac is not None:
+        # Models often name the location method briefly ("renderWrappedText"); use the full signature when it is unique.
+        for _, field_name, clause in clauses(spec):
+            location = clause.get("location") if field_name == "internal-conditions" and isinstance(clause, dict) else None
+            if isinstance(location, dict) and isinstance(location.get("method"), str):
+                location["method"] = javac.resolve(location["method"], location.get("file"))
     found = problems(spec)
     linked = evidence_problems(spec, links or {}, context) if links is not None else []
     logical = logic(spec)

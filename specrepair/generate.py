@@ -52,7 +52,8 @@ Format (arXiv:2507.10182 four fields, extended). All fields optional except meth
 - signals: documented exceptional exits only: {exception: fully qualified type, when: Java boolean condition on the inputs}.
   Never also write a requires that excludes the same input.
 - internal-conditions: a condition that must hold when execution reaches a statement inside the method or a callee:
-  {location: {file, method, anchor: exact code fragment of that statement, position: before|after, line (optional)},
+  {location: {file, method: full signature as in the input (e.g. pkg.Cls.name(java.lang.String, int)),
+              anchor: exact code fragment of that statement, position: before|after, line (optional)},
    binds (optional, needs position after): {name: expression that occurs in the anchor}, when: path condition or "true",
    condition: Java boolean expression}.
 - checkable: false on a clause whose when/expr/condition text is a documented natural-language condition that cannot be
