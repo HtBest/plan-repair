@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 
 from .defects4j import Checkout, stack_frames
+from .examples import derive, test_methods
 from .source import Method, SourceIndex, source_digest, walk
 from .tools import save
 
@@ -68,8 +69,93 @@ def assertions(test: Method) -> list[dict]:
     return found
 
 
-MAX_FIELD_TEXT = 200       # characters of one field declaration (long initializers are cut)
+LITERALS = ("decimal_integer_literal", "hex_integer_literal", "octal_integer_literal", "binary_integer_literal",
+            "decimal_floating_point_literal", "hex_floating_point_literal", "string_literal", "character_literal",
+            "true", "false", "null_literal", "class_literal")
+COMPOSITES = ("unary_expression", "binary_expression", "parenthesized_expression", "cast_expression",
+              "object_creation_expression", "array_creation_expression", "array_initializer", "argument_list")
+TYPE_NODES = ("type_identifier", "scoped_type_identifier", "generic_type", "integral_type", "floating_point_type",
+              "boolean_type", "array_type", "dimensions")
+CONSTANT_NAME = re.compile(r"[A-Z][A-Z0-9_]*$")
+EQUALITY_ASSERTIONS = ("assertEquals", "assertArrayEquals", "assertSame")
+EXPECTED_ACTUAL = re.compile(r"expected:\s*<(.*)> but was:\s*<(.*)>", re.S)
+EXPECTS_EXCEPTION = re.compile(r"@Test\s*\([^)]*\bexpected\s*=|\bassertThrows\b|\bExpectedException\b")
+
+
+def _text(method: Method, node) -> str:
+    return method.data[node.start_byte:node.end_byte].decode(errors="replace")
+
+
+def constant(method: Method, node) -> bool:
+    """Is an expression a fixed value: a literal, a constant field (INF, Double.NaN) or built only from those?"""
+    if node.type in LITERALS:
+        return True
+    if node.type == "identifier":
+        return bool(CONSTANT_NAME.match(_text(method, node)))
+    if node.type == "field_access":
+        field = node.child_by_field_name("field")
+        return field is not None and _text(method, field)[:1].isupper()
+    if node.type in COMPOSITES:
+        return all(constant(method, c) for c in node.named_children if c.type not in TYPE_NODES and c.type not in ("line_comment", "block_comment"))
+    return False
+
+
+def expectation(method: Method, line: int, message: str) -> dict | None:
+    """What a failed equality assertion at `line` requires, read from its code rather than from the message labels.
+
+    JUnit labels the message by argument order (expected first). When the expected
+    argument is computed and the actual one is a constant, the arguments are swapped
+    and so are the message's expected/actual values.
+    """
+    for node in walk(method.node):
+        if node.type != "method_invocation" or not node.start_point.row + 1 <= line <= node.end_point.row + 1:
+            continue
+        name = node.child_by_field_name("name")
+        arguments = node.child_by_field_name("arguments")
+        if name is None or arguments is None or _text(method, name) not in EQUALITY_ASSERTIONS:
+            continue
+        args = [a for a in arguments.named_children if a.type not in ("line_comment", "block_comment")]
+        if len(args) == 4 or (len(args) == 3 and args[0].type == "string_literal"):
+            args = args[1:]           # message first
+        if len(args) < 2:
+            continue
+        expected, actual = args[0], args[1]
+        swapped = constant(method, actual) and not constant(method, expected)
+        out = {"assertion": " ".join(_text(method, node).split()), "line": node.start_point.row + 1,
+               "required": _text(method, actual if swapped else expected), "computed": _text(method, expected if swapped else actual),
+               "swapped": swapped}
+        values = EXPECTED_ACTUAL.search(message or "")
+        if values:
+            first, second = values.group(1), values.group(2)
+            out["required_value"], out["computed_value"] = (second, first) if swapped else (first, second)
+        return out
+    return None
+
+
+def expects_exception(test: Method, line: int | None = None) -> bool:
+    """Does the test expect an exception (expected=, assertThrows, ExpectedException, or try { ... fail() } catch)?
+
+    With the failing `line`, only a try { ... fail() } catch around that line counts (in the try body, or in a
+    catch block that checks the exception it caught): other parts of the test may expect exceptions while the
+    failed assertion expects a result.
+    """
+    if EXPECTS_EXCEPTION.search(test.source):       # the source includes the method's annotations
+        return True
+    for node in walk(test.node):
+        if node.type not in ("try_statement", "try_with_resources_statement"):
+            continue
+        body = node.child_by_field_name("body")
+        catches = [c for c in node.named_children if c.type == "catch_clause"]
+        if body is None or not catches or not re.search(r"\bfail\s*\(", _text(test, body)):
+            continue
+        if line is None or any(n.start_point.row + 1 <= line <= n.end_point.row + 1 for n in [body] + catches):
+            return True
+    return False
+
+
+MAX_FIELD_TEXT = 200      # characters of one field declaration (long initializers are cut)
 MAX_FIELDS = 60            # instance fields first, then static ones
+MAX_METHODS = 80           # method declarations in a class outline
 
 
 def field_line(declaration: str) -> str:
@@ -82,8 +168,14 @@ def type_context(info, ev: Evidence, index: SourceIndex) -> dict:
     ordered = sorted(info.fields, key=lambda f: ("static" in f["modifiers"], f["line"]))
     shown = list(dict.fromkeys(field_line(f["declaration"]) for f in ordered))[:MAX_FIELDS]
     omitted = len(set(f["declaration"] for f in info.fields)) - len(shown)
+    # Method declarations, so clauses call only methods that exist.
+    members = [m for m in index.methods.values() if m.owner == info.name and m.name not in ("<init>", "<clinit>")]
+    declarations = list(dict.fromkeys(" ".join(m.declaration.split()) + ";" for m in sorted(members, key=lambda m: m.start)))
     header = (info.declaration + " {\n" + "\n".join("  " + d for d in shown)
-              + ("\n  // " + str(omitted) + " more field declarations omitted" if omitted > 0 else "") + "\n  ...\n}")
+              + ("\n  // " + str(omitted) + " more field declarations omitted" if omitted > 0 else "")
+              + "".join("\n  " + d for d in declarations[:MAX_METHODS])
+              + ("\n  // " + str(len(declarations) - MAX_METHODS) + " more methods omitted" if len(declarations) > MAX_METHODS else "")
+              + "\n  ...\n}")
     eid = ev.add("class", info.name, (info.javadoc + "\n" if info.javadoc else "") + header, index.relative(info.file), info.start)
     supertypes = []
     for name in ([info.superclass] if info.superclass else []) + info.interfaces:
@@ -105,7 +197,7 @@ def method_entry(method: Method, selection: dict, index: SourceIndex, ev: Eviden
     entry = {"method": method.signature, "bytecode": method.bytecode_signature, "file": location,
              "start_line": method.start, "end_line": method.end, "declaration": method.declaration,
              "parameters": method.parameters, "return_type": method.return_type, "modifiers": method.modifiers,
-             "selection": {k: selection[k] for k in ("rank", "executed", "distance", "reasons", "lines")},
+             "selection": {k: selection[k] for k in ("rank", "executed", "distance", "reasons", "lines", "test_classes") if k in selection},
              "evidence": {"code": code_id}}
     if method.javadoc:
         entry["evidence"]["doc"] = ev.add("doc", method.signature, method.javadoc, location, method.start)
@@ -125,7 +217,9 @@ def method_entry(method: Method, selection: dict, index: SourceIndex, ev: Eviden
     for name in ([info.superclass] if info and info.superclass else []) + (info.interfaces if info else []):
         for parent in index.lookup(name, method.name):
             if list(parent.parameters.values()) == list(method.parameters.values()):
-                pid = ev.add("doc" if parent.javadoc else "code", parent.signature, parent.javadoc or parent.declaration, index.relative(parent.file), parent.start)
+                pid = ev.add("doc" if parent.javadoc else "code", parent.signature, parent.javadoc or parent.declaration, index.relative(parent.file), parent.start,
+                             note="Contract inherited from " + parent.owner + "; where it differs from " + method.owner
+                                  + "'s own documentation or the tests, those describe this method")
                 overridden.append({"method": parent.signature, "evidence": pid})
     if overridden:
         entry["overrides"] = overridden
@@ -176,6 +270,29 @@ PREVIOUS_SYSTEM_FIELDS = {
 }
 
 
+def derived_clauses(co: Checkout, index: SourceIndex, ev: Evidence, selected: list[str], triggers: list[str]) -> dict[str, list[dict]]:
+    """Clauses that test assertions state about the selected methods (examples.py), each linked to its assertion.
+
+    Failing tests, then the other tests of their classes and of test classes named after the selected methods'
+    classes (FooTest, TestFoo)."""
+    classes = list(dict.fromkeys(t.split("::")[0] for t in triggers))
+    for signature in selected:
+        method = index.methods.get(signature)
+        if method is None:
+            continue
+        package, _, simple = method.binary_owner.split("$")[0].rpartition(".")
+        for name in ((package + "." if package else "") + simple + "Test", (package + "." if package else "") + "Test" + simple):
+            info = index.types.get(name)
+            if info is not None and str(info.file).startswith(str(co.test_root)) and name not in classes:
+                classes.append(name)
+    passing = [t for t in test_methods(index, classes) if t not in triggers]
+    rows = derive(index, selected, [(t, True) for t in triggers] + [(t, False) for t in passing])
+    for method_rows in rows.values():
+        for row in method_rows:
+            row["evidence"] = [ev.add("assertion", row["test_method"] + ":" + str(row["line"]), row["assertion"], row["file"], row["line"])]
+    return rows
+
+
 def collect(co: Checkout, methods: dict, output: Path) -> dict:
     """Build `context.json` from Step 1's `methods.json`."""
     index = SourceIndex(co.roots)
@@ -221,7 +338,17 @@ def collect(co: Checkout, methods: dict, output: Path) -> dict:
             loc = record["location"]
             test["failure_location"] = {k: loc[k] for k in ("kind", "exception", "method", "line", "message") if k in loc}
             test["failure_location"]["note"] = "Where the failure is observed; not an assumed bug location."
+            at = index.methods.get(loc.get("method") or "") or (found[0] if found else None)
+            if at is not None and loc.get("line"):
+                read = expectation(at, loc["line"], loc.get("message", ""))
+                if read:
+                    test["expectation"] = read
+        if found:
+            loc = record.get("location") or {}
+            test["expects_exception"] = expects_exception(found[0], loc.get("line") if loc.get("method") == found[0].signature else None)
         tests.append(test)
+
+    derived = derived_clauses(co, index, ev, [e["method"] for e in entries], [t["trigger"] for t in tests])
 
     previous_artifacts = {"fields": PREVIOUS_SYSTEM_FIELDS,
                           "note": "The previous system's context fields, collected per selected method; its informal plan itself is not an input."}
@@ -231,6 +358,7 @@ def collect(co: Checkout, methods: dict, output: Path) -> dict:
                           "digest": source_digest(co.roots), "file_paths": "relative to the source root containing them"},
                "selection": {"status": methods.get("status"), "limits": methods.get("limits"), "note": methods.get("note")},
                "methods": entries, "tests": tests, "relationships": related, "previous_system": previous_artifacts,
+               "derived": derived,
                "evidence": list(ev.items.values()),
                "notes": ["Evidence IDs are bookkeeping links, not correctness claims.",
                          "Buggy implementations are structural context, not authoritative descriptions of correct behaviour."]}

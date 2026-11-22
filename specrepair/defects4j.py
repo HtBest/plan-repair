@@ -36,6 +36,9 @@ def d4j_env() -> dict:
 
 # Defects4J commands; SPECREPAIR_D4J_TIMEOUT (seconds) for slow file systems (e.g. SVN checkouts of Chart).
 D4J_TIMEOUT = int(os.environ.get("SPECREPAIR_D4J_TIMEOUT", "900"))
+# Running one failing test with coverage, and the JaCoCo report (long on a loaded shared file system).
+TEST_TIMEOUT = int(os.environ.get("SPECREPAIR_D4J_TEST_TIMEOUT", "2700"))
+COVERAGE_TIMEOUT = int(os.environ.get("SPECREPAIR_COVERAGE_TIMEOUT", "1800"))
 
 
 def d4j(args: list[str], cwd: Path, timeout: int = D4J_TIMEOUT):
@@ -133,7 +136,7 @@ def run_trigger(co: Checkout, trigger: str, output: Path) -> dict:
         env["JAVA_TOOL_OPTIONS"] += (" -javaagent:" + str(recorder) + "=classes=" + str((output / "project-classes.txt").resolve())
                                      + ";out=" + str(calls.resolve()))
     (co.workspace / "failing_tests").unlink(missing_ok=True)
-    proc = run([str(tool_path("defects4j")), "test", "-t", trigger], cwd=co.workspace, env=env, timeout=900)
+    proc = run([str(tool_path("defects4j")), "test", "-t", trigger], cwd=co.workspace, env=env, timeout=TEST_TIMEOUT)
     (output / "test-stdout.txt").write_text(proc.stdout + proc.stderr)
     failing = co.workspace / "failing_tests"
     trace = failing.read_text(errors="replace") if failing.exists() else ""
@@ -153,7 +156,7 @@ def run_trigger(co: Checkout, trigger: str, output: Path) -> dict:
             copy.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(original, copy)
         report += ["--classfiles", str(staged)]
-    proc = run(report, cwd=output, env=d4j_env(), timeout=300)
+    proc = run(report, cwd=output, env=d4j_env(), timeout=COVERAGE_TIMEOUT)
     shutil.rmtree(output / "classes", ignore_errors=True)
     if proc.returncode:
         result["coverage_reason"] = proc.stderr[-1000:]

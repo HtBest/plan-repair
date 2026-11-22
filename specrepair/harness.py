@@ -16,6 +16,28 @@ from .source import SourceIndex
 from .tools import run
 
 
+# Calls a no-argument method (any access) declared by the object's class or a superclass.
+CALL = (" static void call(Object o, String n) throws Throwable {\n"
+        "  for (Class<?> c = o.getClass(); c != null; c = c.getSuperclass()) {\n"
+        "   java.lang.reflect.Method m;\n"
+        "   try { m = c.getDeclaredMethod(n); } catch (NoSuchMethodException e) { continue; }\n"
+        "   m.setAccessible(true);\n"
+        "   try { m.invoke(o); } catch (java.lang.reflect.InvocationTargetException e) { throw e.getCause(); }\n"
+        "   return;\n"
+        "  }\n"
+        "  throw new NoSuchMethodException(n);\n"
+        " }\n")
+
+
+def inherited_public(index: SourceIndex, chain: list[str], name: str) -> bool:
+    """Is the nearest declaration of the no-argument method `name` in the class chain public?"""
+    for owner in chain:
+        for m in index.lookup(owner, name):
+            if not m.parameters:
+                return "public" in m.modifiers
+    return False
+
+
 def harness(index: SourceIndex, test_class: str, test_name: str, classpath: list[str], output: Path, javac: str) -> tuple[str, str]:
     """Compile a harness; return (class directory, bytecode entry signature)."""
     info = index.types.get(test_class)
@@ -58,10 +80,15 @@ def harness(index: SourceIndex, test_class: str, test_name: str, classpath: list
     header = ("package " + package + ";\n") if package else ""
     final = "final" in info.declaration.split()
     if final:
-        # A final class cannot be extended; a same-package harness can still
-        # call its protected setUp.
+        # A final class cannot be extended. A same-package harness can call its own protected methods, but not
+        # protected ones inherited from a class in another package (e.g. AbstractTestCase.setUp): those go
+        # through reflection.
+        steps = []
+        for step in lifecycle:
+            called = re.fullmatch(r"h\.(\w+)\(\);", step)
+            steps.append("call(h, \"" + called.group(1) + "\");" if called and not inherited_public(index, chain, called.group(1)) else step)
         body = (" public static void entry() throws Throwable { " + test_class + " h = new " + test_class + "(" + arguments + "); "
-                + " ".join(lifecycle) + " h." + test_name + "(); }\n")
+                + " ".join(steps) + " h." + test_name + "(); }\n" + CALL)
         text = header + "public class " + name + " {\n" + body + "}\n"
     else:
         text = (header + "public class " + name + " extends " + test_class + " {\n public " + name + "() { super(" + arguments + "); }\n"

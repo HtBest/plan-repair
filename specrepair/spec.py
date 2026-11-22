@@ -9,9 +9,13 @@ One YAML document per method in the four-field format of arXiv:2507.10182
 - `checkable: false` marks a clause whose text is a documented natural-language
   condition; deterministic checks skip it and the assessor judges it;
 - `insufficient_evidence: <reason>` replaces the whole spec of a method when the
-  evidence supports no clause (the backend then falls back to normal inputs).
+  evidence supports no clause (the backend then falls back to normal inputs);
+- `ensures`: further conditions after a normal return, like `condition`. Step 3
+  writes here the clauses derived mechanically from test assertions (each with
+  `from-test`, the assertion it restates), so they never compete with the
+  model's own condition.
 
-Clause IDs are positional (`requires[1]`, `condition`, `internal[1]`,
+Clause IDs are positional (`requires[1]`, `condition`, `ensures[1]`, `internal[1]`,
 `signals[1]`) unless a clause gives its own `id`. Evidence links live in a
 separate mapping: method -> clause ID -> evidence IDs from context.json.
 
@@ -25,8 +29,10 @@ from typing import Any
 
 import yaml
 
-CLAUSE_FIELDS = ("requires", "condition", "internal-conditions", "signals")
-FIELDS = ("method", "import", "requires", "pre-ghost", "post-ghost", "condition", "internal-conditions", "signals", "insufficient_evidence")
+CLAUSE_FIELDS = ("requires", "condition", "ensures", "internal-conditions", "signals")
+EXIT_FIELDS = ("condition", "ensures")          # evaluated after a normal return
+FIELDS = ("method", "import", "requires", "pre-ghost", "post-ghost", "condition", "ensures", "internal-conditions", "signals",
+          "insufficient_evidence")
 IDENTIFIER = re.compile(r"[A-Za-z_$][\w$]*$")
 TYPE_NAME = re.compile(r"[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)*$")
 JAVA_KEYWORDS = set("""abstract assert boolean break byte case catch char class const continue default do double else enum extends
@@ -34,6 +40,10 @@ final finally float for goto if implements import instanceof int interface long 
 short static strictfp super switch synchronized this throw throws transient try void volatile while true false null var""".split())
 # Evidence that documents intended behaviour (code is structural context only).
 DOCUMENTING_KINDS = ("doc", "class", "type-outline")
+# Evidence of what the tests expect (the failing tests' source, helpers, assertions and failure output).
+TEST_KINDS = ("test", "test-helper", "assertion", "failure")
+# Either one can support a clause that no test run checks (e.g. a natural-language clause).
+SUPPORTING_KINDS = DOCUMENTING_KINDS + TEST_KINDS
 
 
 def java_expression(text: str) -> bool:
@@ -50,7 +60,7 @@ def java_problems(spec: dict) -> list[str]:
     for cid, field, clause in clauses(spec):
         if not checkable(clause):
             continue
-        texts = [("", text_of(clause))] if field in ("condition", "requires") else []
+        texts = [("", text_of(clause))] if field in ("condition", "ensures", "requires") else []
         if field == "signals":
             texts = [("when: ", str(clause.get("when", "")))]
         if field == "internal-conditions":
@@ -71,6 +81,8 @@ def clauses(spec: dict) -> list[tuple[str, str, Any]]:
         result.append((_id(item, "requires[%d]" % i), "requires", item))
     if spec.get("condition") not in (None, "", {}):
         result.append(("condition", "condition", spec["condition"]))
+    for i, item in enumerate(spec.get("ensures") or [], 1):
+        result.append((_id(item, "ensures[%d]" % i), "ensures", item))
     for i, item in enumerate(spec.get("internal-conditions") or [], 1):
         result.append((_id(item, "internal[%d]" % i), "internal-conditions", item))
     for i, item in enumerate(spec.get("signals") or [], 1):
@@ -85,6 +97,11 @@ def text_of(clause: Any) -> str:
     if isinstance(clause, dict):
         return str(clause.get("expr", clause.get("condition", "")))
     return ""
+
+
+def from_test(clause: Any) -> str:
+    """The assertion a clause was derived from ("" for a generated clause)."""
+    return str(clause.get("from-test") or "") if isinstance(clause, dict) else ""
 
 
 def checkable(clause: Any) -> bool:
@@ -109,7 +126,7 @@ def problems(spec: Any) -> list[str]:
     for name in ("import", "pre-ghost", "post-ghost"):
         if spec.get(name) is not None and not isinstance(spec[name], str):
             out.append(name + ": must be a string")
-    for field in ("requires", "internal-conditions", "signals"):
+    for field in ("requires", "ensures", "internal-conditions", "signals"):
         if spec.get(field) is not None and not isinstance(spec[field], list):
             out.append(field + ": must be a list")
     if any("must be" in p for p in out):
@@ -141,8 +158,8 @@ def evidence_problems(spec: dict, links: dict, context: dict | None = None) -> l
             out.append(cid + ": no evidence linked")
         if known is not None:
             out += [cid + ": unknown evidence id " + repr(r) for r in refs if r not in known]
-        if clause is not None and not checkable(clause) and not any(r.split(":", 1)[0] in DOCUMENTING_KINDS for r in refs):
-            out.append(cid + ": checkable: false needs documentation evidence (" + "/".join(DOCUMENTING_KINDS) + ")")
+        if clause is not None and not checkable(clause) and not any(r.split(":", 1)[0] in SUPPORTING_KINDS for r in refs):
+            out.append(cid + ": checkable: false needs documentation or test evidence (" + "/".join(SUPPORTING_KINDS) + ")")
     return [where + ": " + p for p in out]
 
 
@@ -153,10 +170,16 @@ def _clause_problems(field: str, clause: Any) -> list[str]:
         if not isinstance(clause, dict):
             return ["must be a string or a mapping with expr (and checkable)"]
         return _keys(clause, {"id", "expr", "checkable"}) + ([] if _text(clause.get("expr")) else ["expr: required"]) + _flag(clause)
+    if field == "ensures":
+        if isinstance(clause, str):
+            return [] if clause.strip() else ["empty"]
+        if not isinstance(clause, dict):
+            return ["must be a string or a mapping with expr (and checkable, from-test)"]
+        return _keys(clause, {"id", "expr", "checkable", "from-test"}) + ([] if _text(clause.get("expr")) else ["expr: required"]) + _flag(clause)
     if not isinstance(clause, dict):
         return ["must be a mapping"]
     if field == "signals":
-        out = _keys(clause, {"id", "exception", "when", "checkable"}) + _flag(clause)
+        out = _keys(clause, {"id", "exception", "when", "checkable", "from-test"}) + _flag(clause)
         if not TYPE_NAME.match(str(clause.get("exception", ""))):
             out.append("exception: a Java type name is required")
         if not _text(clause.get("when")):

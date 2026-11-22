@@ -22,7 +22,8 @@ def test_clause_ids_and_checkable():
     spec = load((EXAMPLES / "Gson-5.spec.yaml").read_text())[0]
     assert [(c, checkable(x)) for c, _, x in clauses(spec)] == [("condition", True), ("signals[1]", False)]
     links = {"condition": ["doc:X"], "signals[1]": ["code:X"]}
-    assert any("needs documentation evidence" in p for p in evidence_problems(spec, links))
+    assert any("needs documentation or test evidence" in p for p in evidence_problems(spec, links))
+    assert evidence_problems(spec, dict(links, **{"signals[1]": ["assertion:T.t():12"]})) == []
 
 
 def test_insufficient_evidence_excludes_clauses():
@@ -50,8 +51,8 @@ def test_signals_with_requires_excluding_the_same_input_is_rejected():
 
 
 def test_unknown_fields_and_bad_locations():
-    found = problems({"method": "A.f()", "ensures": "x", "internal-conditions": [{"location": {"file": "A.java", "position": "inside", "line": 0}, "condition": "x"}]})
-    assert any("unknown field 'ensures'" in p for p in found)
+    found = problems({"method": "A.f()", "postcondition": "x", "internal-conditions": [{"location": {"file": "A.java", "position": "inside", "line": 0}, "condition": "x"}]})
+    assert any("unknown field 'postcondition'" in p for p in found)
     assert any("location.anchor: required" in p for p in found) and any("before or after" in p for p in found) and any("positive integer" in p for p in found)
 
 

@@ -1,5 +1,6 @@
 
 import os
+from autogpt.commands.ground_truth import hidden, UNKNOWN_FILE
 import re
 import json
 import logging
@@ -73,6 +74,8 @@ def _resolve_source_path(workspace, project_dir, rel_path):
 
 def read_buggy_source(project_name, bug_index, workspace="auto_gpt_workspace"):
     """Read the buggy source file and extract a code window around the buggy lines."""
+    if hidden():
+        return {"buggy_entries": [], "file_path": "", "lines": [], "window": "", "full_source": ""}
     result = {"buggy_entries": [], "file_path": "", "lines": [], "window": "", "full_source": ""}
 
     buggy_lines_path = os.path.join("defects4j", "buggy-lines",
@@ -132,6 +135,8 @@ def read_buggy_source(project_name, bug_index, workspace="auto_gpt_workspace"):
 
 def read_buggy_methods(project_name, bug_index):
     """Read the buggy methods file from defects4j metadata."""
+    if hidden():
+        return ""
     methods_path = os.path.join("defects4j", "buggy-methods",
                                 "{}-{}.buggy.methods".format(project_name, bug_index))
     if os.path.exists(methods_path):

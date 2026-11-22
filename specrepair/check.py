@@ -32,16 +32,18 @@ assessor). Passing these checks is not evidence that a clause is correct.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import json
 import os
 from pathlib import Path
 import re
 from typing import Any
 
 from .source import PARSER, TYPE_DECLARATIONS, SourceIndex, walk
-from .spec import _conjuncts, _negate, _squash, _strip_parens, checkable, clauses, evidence_problems, java_expression, problems, text_of
+from .spec import EXIT_FIELDS, SUPPORTING_KINDS, _conjuncts, _conjuncts, _negate, _squash, _strip_parens, checkable, clauses, evidence_problems, java_expression, problems, text_of
 from .tools import run
 
-CHECKS = ("format", "syntax", "purity", "state", "logic", "context")
+CHECKS = ("format", "syntax", "purity", "state", "logic", "tests", "context", "runtime")
+RUNTIME_LOG = "org.specrepair.rt.Log"     # see runtime.py
 JAVAC_TIMEOUT = 300
 MUTATING = re.compile(r"^(add|addAll|remove|removeAll|retainAll|put|putAll|set[A-Z]\w*|clear|next|poll|pop|push|offer|append|insert|delete|"
                       r"increment\w*|decrement\w*|reset|close|write|read|flush|apply|run|call)$")
@@ -124,6 +126,14 @@ def code(text: str) -> str:
     return " ".join(source[len(PREFIX):len(source) - len(SUFFIX)].split())
 
 
+def mixed_precedence(text: str) -> bool:
+    """Does an || have an unparenthesized && operand (`a && b || c`)? Often not the grouping the writer meant."""
+    data, tree = _fragment(text, False)
+    operator = lambda n: data[n.child_by_field_name("operator").start_byte:n.child_by_field_name("operator").end_byte].decode() \
+        if n.type == "binary_expression" and n.child_by_field_name("operator") is not None else ""
+    return any(operator(n) == "||" and any(operator(c) == "&&" for c in n.named_children) for n in walk(tree.root_node))
+
+
 def _impurities(text: str) -> tuple[list[str], list[str]]:
     """(assignments/increments, calls with mutating names) in an expression."""
     data, tree = _fragment(text, False)
@@ -155,7 +165,7 @@ def wellformed(field: str, clause: Any) -> bool:
 
 def texts(field: str, clause: Any) -> list[tuple[str, str]]:
     """(part, Java text) of a clause: expr for requires/condition, when/condition/binds otherwise."""
-    if field in ("requires", "condition"):
+    if field in ("requires",) + EXIT_FIELDS:
         return [("expr", text_of(clause))]
     if not isinstance(clause, dict):
         return []
@@ -303,7 +313,7 @@ def logic(spec: dict) -> dict[str, dict]:
             out[cid] = result("unknown", ["malformed clause"])
             continue
         found = []
-        if field in ("requires", "condition"):
+        if field in ("requires",) + EXIT_FIELDS:
             value, reason = truth(text_of(clause))
             if value is not None:
                 found.append(("tautology: " if value else "contradiction: ") + reason)
@@ -316,7 +326,8 @@ def logic(spec: dict) -> dict[str, dict]:
                         empty = conflict(_conjuncts(mine) + _conjuncts(expr))
                         if empty and not conflict(_conjuncts(mine)):
                             found.append("contradicts " + other + ": " + empty)
-        if field == "signals":
+        if field == "signals" and str(clause.get("when", "")).strip().strip("()").strip() != "false":
+            # (`when: false` states that the exception must never occur; the test run checks it.)
             value, reason = truth(java_text(clause.get("when", "")))
             if value is False:
                 found.append("contradiction: the exception condition can never hold (" + reason + ")")
@@ -468,7 +479,7 @@ class Javac:
                 continue
             for part, expression in texts(field_name, clause):
                 line = ("boolean __spec0_" + str(len(entry) + len(exit_)) + " = (" + code(expression) + ");", ("clause", cid, part))
-                (exit_ if field_name == "condition" else entry).append(line)
+                (exit_ if field_name in EXIT_FIELDS else entry).append(line)
         lines = []
         if entry or ghosts["pre-ghost"]:
             lines += [(modifiers + type_parameters + " void __spec0_entry(" + ", ".join(parameters) + ") throws Throwable {", harness)]
@@ -538,12 +549,47 @@ class Javac:
             spans = on_line or spans
         return (method,) + spans[0]
 
-    def internal(self, cid: str, clause: dict, unit: Unit, number: int, types: dict[str, str] | None = None, probe: bool = False) -> str | None:
+    def scope(self, clause: dict) -> list[str] | None:
+        """Parameters and local variables visible at an internal condition's anchor (None if the anchor is not found)."""
+        found = self.anchor(clause)
+        if isinstance(found, str):
+            return None
+        method, start, _ = found
+        text = self.source(method.file)
+        name_of = lambda n: text[n.start_byte:n.end_byte] if n is not None else None
+        visible = list(method.parameters)
+        for n in walk(method.node):
+            if n.type == "variable_declarator" and n.parent is not None and n.parent.type == "local_variable_declaration":
+                # A local is visible after its declaration, to the end of the enclosing block.
+                block = n.parent.parent
+                if n.end_byte <= start and block is not None and block.start_byte <= start < block.end_byte:
+                    visible.append(name_of(n.child_by_field_name("name")))
+            elif n.type in ("enhanced_for_statement", "catch_clause", "resource", "try_with_resources_statement", "for_statement", "lambda_expression") \
+                    and n.start_byte <= start < n.end_byte:
+                if n.type in ("enhanced_for_statement", "resource"):
+                    visible.append(name_of(n.child_by_field_name("name")))
+                elif n.type == "catch_clause":
+                    parameter = next((c for c in n.named_children if c.type == "catch_formal_parameter"), None)
+                    visible.append(name_of(parameter.child_by_field_name("name")) if parameter is not None else None)
+                elif n.type == "for_statement":
+                    init = n.child_by_field_name("init")
+                    if init is not None and init.type == "local_variable_declaration":
+                        visible += [name_of(d.child_by_field_name("name")) for d in init.named_children if d.type == "variable_declarator"]
+                elif n.type == "lambda_expression":
+                    parameters = n.child_by_field_name("parameters")
+                    if parameters is not None:
+                        visible += [name_of(p) if p.type == "identifier" else name_of(p.child_by_field_name("name"))
+                                    for p in ([parameters] if parameters.type == "identifier" else parameters.named_children)]
+        return list(dict.fromkeys(v for v in visible if v))
+
+    def internal(self, cid: str, clause: dict, unit: Unit, number: int, types: dict[str, str] | None = None, probe: bool = False,
+                 record: int | None = None) -> str | None:
         """Insert one internal condition at its anchor; returns why it cannot be placed, if so.
 
         `types` gives the declared type of each bound name (javac before 10 has
         no `var`); `probe` inserts only assignments of the bound expressions to
-        java.lang.Void, whose errors name the expressions' types.
+        java.lang.Void, whose errors name the expressions' types. `record` (the
+        runtime check's clause number) evaluates the condition and logs the outcome.
         """
         found = self.anchor(clause)
         if isinstance(found, str):
@@ -581,10 +627,17 @@ class Javac:
             declared_type = (types or {}).get(str(bound), "var")
             lines.append((declared_type + " " + local + " = (" + code(java_text(expression)) + ");", tag("binds." + str(bound))))
             when, condition = _rename(when, str(bound), local), _rename(condition, str(bound), local)
-        if not probe:
-            lines.append(("boolean " + name + "_when = (" + when + ");", tag("when")))
-            lines.append(("boolean " + name + "_condition = (" + condition + ");", tag("condition")))
-        lines.append(("} catch (Throwable " + name + "_t) { } }", ("harness", cid)))
+        if record is not None:
+            # Evaluated only where `when` holds, with nested checks off (RUNTIME_LOG.begin), never changing the program.
+            lines[0] = ("{ if (" + RUNTIME_LOG + ".begin()) { try {", ("harness", cid))
+            lines.append(("if (" + when + ") " + RUNTIME_LOG + ".check(" + str(record) + ", (" + condition + "));", tag("condition")))
+            lines.append(("} catch (Throwable " + name + "_t) { " + RUNTIME_LOG + ".error(" + str(record) + "); } finally { "
+                          + RUNTIME_LOG + ".end(); } } }", ("harness", cid)))
+        else:
+            if not probe:
+                lines.append(("boolean " + name + "_when = (" + when + ");", tag("when")))
+                lines.append(("boolean " + name + "_condition = (" + condition + ");", tag("condition")))
+            lines.append(("} catch (Throwable " + name + "_t) { } }", ("harness", cid)))
         wrap = statement.parent.type not in BLOCKLIKE
         # At a shared offset, the inner statement's insertions go first.
         opening, closing = -statement.end_byte, -statement.start_byte
@@ -754,6 +807,133 @@ class Javac:
         return offset
 
 
+# --- Java pitfalls -----------------------------------------------------------------
+
+def identity_with_new(text: str) -> list[str]:
+    """`x == new T(...)` / `!=`: identity with a fresh object, never true (false); the clause meant equals."""
+    data, tree = _fragment(text, False)
+    found = []
+    for n in walk(tree.root_node):
+        if n.type != "binary_expression":
+            continue
+        operator = n.child_by_field_name("operator")
+        sides = (n.child_by_field_name("left"), n.child_by_field_name("right"))
+        if operator is not None and data[operator.start_byte:operator.end_byte] in (b"==", b"!=") \
+                and any(s is not None and s.type == "object_creation_expression" for s in sides):
+            found.append("'" + data[n.start_byte:n.end_byte].decode(errors="replace")[:80] + "' compares identity with a newly created "
+                         "object, which never holds; compare values with equals")
+    return found
+
+
+# --- natural-language clauses ----------------------------------------------------
+
+CODE_LIKE = re.compile(r"==|!=|&&|\|\||;|[{}]|/\*|//|\bforall\b|\bexists\b|\\forall|\\exists")
+CONTENT_WORD = re.compile(r"[A-Za-z]{3,}")
+COMMON_WORDS = {"the", "and", "for", "not", "any", "are", "its", "ret", "this", "that", "with", "when", "then", "from", "must", "should", "will", "have", "does", "each", "into", "only",
+                "true", "false", "value", "method", "returns", "return", "returned", "result", "given", "which", "their", "there"}
+
+
+LITERAL = r"(-?\d[\w.]*|\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)+'|true|false|null)"
+
+
+def parameters(signature: str, context: dict | None) -> set[str]:
+    """Parameter names of a selected method, from its declaration in context.json."""
+    entry = next((m for m in (context or {}).get("methods", []) if m.get("method") == signature), None)
+    declaration = str((entry or {}).get("declaration") or "")
+    inside = declaration[declaration.find("(") + 1:declaration.rfind(")")] if "(" in declaration else ""
+    while re.search(r"<[^<>]*>", inside):
+        inside = re.sub(r"<[^<>]*>", "", inside)
+    return {re.findall(r"[A-Za-z_$][\w$]*", p)[-1] for p in inside.split(",") if re.findall(r"[A-Za-z_$][\w$]*", p)}
+
+
+def conjoined_inputs(field_name: str, clause: Any, params: set[str]) -> list[str]:
+    """An exit clause that joins fixed parameter values and a result with && ("x == 2 && ret == 5") claims that every
+    call has those inputs; what was meant is an implication."""
+    if field_name not in EXIT_FIELDS or not params or not checkable(clause):
+        return []
+    parts = _conjuncts(text_of(clause))
+    if len(parts) < 2:
+        return []
+    fixed = [p for p in parts if any(re.fullmatch(r"\(?" + pattern + r"\)?", p) for pattern in (
+        r"([A-Za-z_$][\w$]*)==" + LITERAL, LITERAL + r"==([A-Za-z_$][\w$]*)", r"([A-Za-z_$][\w$]*)\.equals\(" + LITERAL + r"\)"))
+             and set(re.findall(r"[A-Za-z_$][\w$]*", p)) & params]
+    results = [p for p in parts if re.search(r"\bret\b", p)]
+    if fixed and results:
+        return ["joins fixed inputs (" + ", ".join(fixed[:3]) + ") and the result with &&, which claims every call has those inputs; "
+                "write the implication !(" + " && ".join(fixed[:3]) + ") || <result>"]
+    return []
+
+
+def natural_problems(field_name: str, clause: Any, refs: list[str], context: dict | None) -> list[str]:
+    """Why a `checkable: false` clause is not a documented natural-language condition ([] if it is one).
+
+    Such a clause skips every other check, so it must say something (not `true`), be prose rather than code or
+    formal notation (code should be a checkable Java expression), and share wording with the documentation it cites.
+    """
+    if not isinstance(clause, dict):
+        return []
+    text = str(clause.get("when", "")) if field_name == "signals" else \
+        str(clause.get("condition", "")) if field_name == "internal-conditions" else text_of(clause)
+    stripped = text.strip().strip(".").strip()
+    if not stripped or stripped.lower() in ("true", "false", "none", "n/a"):
+        return ["checkable: false with no condition ('" + stripped + "'): say what the documentation or test requires, or leave the clause out"]
+    if CODE_LIKE.search(stripped):
+        return ["checkable: false but written as code or formal notation: write it as a Java expression (checkable) or quote the "
+                "documentation's wording"]
+    if context is None:
+        return []
+    documents = {e["id"]: e for e in context.get("evidence", []) if e.get("kind") in SUPPORTING_KINDS}
+    cited = " ".join(documents[r]["text"] for r in refs if r in documents)
+    words = {w.lower() for w in CONTENT_WORD.findall(stripped)} - COMMON_WORDS
+    if cited and words and not words & {w.lower() for w in CONTENT_WORD.findall(cited)}:
+        return ["checkable: false but shares no wording with the documentation or test it cites: quote or paraphrase it"]
+    return []
+
+
+# --- method bodies -------------------------------------------------------------
+
+THROW_ONLY = re.compile(r"^\{\s*throw\b[^;]*;\s*\}$", re.S)
+
+
+def always_throws(signature: str, context: dict | None, javac: "Javac | None") -> bool:
+    """Is the method body a single throw statement (so a signals clause with `when: true` can be right)?"""
+    body = None
+    method = javac.index.methods.get(signature) if javac is not None else None
+    if method is not None and method.node.child_by_field_name("body") is not None:
+        node = method.node.child_by_field_name("body")
+        body = method.data[node.start_byte:node.end_byte].decode(errors="replace")
+    elif context is not None:
+        entry = next((m for m in context.get("methods", []) if m["method"] == signature), None)
+        code_id = (entry or {}).get("evidence", {}).get("code")
+        text = next((e["text"] for e in context.get("evidence", []) if e["id"] == code_id), "")
+        body = text[text.find("{"):] if "{" in text else None
+    if body is None:
+        return False
+    body = re.sub(r"//[^\n]*|/\*.*?\*/", "", body, flags=re.S).strip()
+    return bool(THROW_ONLY.match(body))
+
+
+# --- failing tests -------------------------------------------------------------
+
+def test_conflicts(field_name: str, cites: list[str], context: dict | None, clause: Any = None) -> list[str]:
+    """A signals clause resting on a failing test that expects a normal result: that test cannot support an exceptional exit.
+    Only a first reading: when the tests run, attach_runtime keeps the conflict only if that test's input meets `when`.
+    A clause whose `when` is false (the exception must never occur) agrees with a normal result."""
+    if field_name != "signals" or not context:
+        return []
+    if isinstance(clause, dict) and str(clause.get("when", "")).strip().strip("()").strip() == "false":
+        return []
+    found = []
+    for test in context.get("tests", []):
+        if test.get("expects_exception") is not False:     # unknown (older contexts) or expects one
+            continue
+        own = {test.get("failure"), test.get("source"), *test.get("assertions", []), *test.get("helpers", [])} - {None}
+        if own & set(cites):
+            found.append("cites failing test " + test["trigger"] + ", which expects a normal result, not an exception; "
+                         "an exception there may be the bug itself")
+    return found
+
+
 # --- all checks ---------------------------------------------------------------
 
 def check_spec(spec: dict, links: dict | None, context: dict | None, javac: Javac | None, unavailable: str = "") -> dict:
@@ -770,14 +950,30 @@ def check_spec(spec: dict, links: dict | None, context: dict | None, javac: Java
     found = problems(spec)
     linked = evidence_problems(spec, links or {}, context) if links is not None else []
     logical = logic(spec)
+    for cid, field_name, clause in clauses(spec):
+        if field_name == "signals" and checkable(clause) and wellformed(field_name, clause) \
+                and truth(java_text(clause.get("when", "true")))[0] is True and not always_throws(spec["method"], context, javac):
+            row = logical.setdefault(cid, result("pass"))
+            row["status"] = "fail"
+            row["problems"].append("when is always true: the method would have to throw on every call, but its body does not "
+                                   "always throw; give the input condition under which the exception is required")
     post = {"ret"} | declared(ghost(spec, "post-ghost"))
     out: dict[str, dict] = {}
+    seen: dict[str, str] = {}
     for cid, field_name, clause in clauses(spec):
         checks = {"format": result("pass", _attributed(found, where, cid) + _attributed(linked, where, cid))}
+        key = field_name + json.dumps(clause, sort_keys=True, default=str)
+        if key in seen:
+            checks["format"]["problems"].append("duplicate of " + seen[key])
+        seen.setdefault(key, cid)
         if checks["format"]["problems"]:
             checks["format"]["status"] = "fail"
+        conflicts = test_conflicts(field_name, (links or {}).get(cid, []), context, clause)
+        checks["tests"] = result("fail" if conflicts else "pass", conflicts)
         if not checkable(clause):
-            checks.update({c: result("skipped") for c in ("syntax", "purity", "state", "logic", "context")})
+            checks.update({c: result("skipped") for c in ("syntax", "purity", "state", "context")})
+            wrong = natural_problems(field_name, clause, (links or {}).get(cid, []), context)
+            checks["logic"] = result("fail" if wrong else "skipped", wrong)
             out[cid] = {"checks": checks, "warnings": []}
             continue
         if not wellformed(field_name, clause):
@@ -794,11 +990,19 @@ def check_spec(spec: dict, links: dict | None, context: dict | None, javac: Java
                 assignments, suspicious = _impurities(text)
                 impure += [part + ": assignment or increment '" + a + "' in a specification expression" for a in assignments]
                 warnings += [part + ": '" + s + "' may have side effects" for s in suspicious]
+                if mixed_precedence(text):
+                    warnings.append(part + ": mixes && and || without parentheses; && binds tighter, check the grouping")
             if field_name in ("requires", "signals") and used(field_name, clause) & post:
                 state.append("evaluated at method entry but uses post-state " + ", ".join(sorted(used(field_name, clause) & post)))
         checks["purity"] = result("fail" if impure else "pass", impure)
         checks["state"] = result("fail" if state else "pass", state)
         checks["logic"] = logical.get(cid, result("pass"))
+        identity = [p for part, text in texts(field_name, clause) if not part.startswith("binds.") for p in identity_with_new(text)]
+        if identity:
+            checks["logic"] = result("fail", checks["logic"]["problems"] + identity)
+        shape = conjoined_inputs(field_name, clause, parameters(spec["method"], context))
+        if shape:
+            checks["logic"] = result("fail", checks["logic"]["problems"] + shape)
         out[cid] = {"checks": checks, "warnings": warnings}
     notes = [p[len(where) + 2:] if p.startswith(where + ": ") else p for p in found
              if not any(p[len(where) + 2:].startswith((cid + ":", cid + " ")) for cid in out)]
@@ -830,6 +1034,25 @@ def check_spec(spec: dict, links: dict | None, context: dict | None, javac: Java
         notes += context_notes
         for cid in ready:
             out[cid]["checks"]["context"] = context_results.get(cid, result("unknown", ["no javac result"]))
+        # An unknown name: say which names are visible there, so the next round can pick one.
+        for cid, field_name, clause in clauses(spec):
+            context_check = out.get(cid, {}).get("checks", {}).get("context", {})
+            method = javac.index.methods.get(spec["method"])
+            if field_name != "internal-conditions" and method is not None and context_check.get("status") == "fail" \
+                    and any("cannot find symbol" in p for p in context_check["problems"]):
+                context_check["problems"].append("visible here: parameters " + (", ".join(method.parameters) or "(none)")
+                                                 + (", ret" if field_name in EXIT_FIELDS and method.return_type not in ("void", "") else "")
+                                                 + ", ghost variables, and the fields and methods of " + method.owner
+                                                 + " (see the declaring type outline)")
+            if field_name == "internal-conditions" and context_check.get("status") == "fail" \
+                    and any("cannot find symbol" in p for p in context_check["problems"]):
+                try:
+                    visible = javac.scope(clause)
+                except Exception:
+                    visible = None
+                if visible is not None:
+                    context_check["problems"].insert(0, "visible at the anchor: " + (", ".join(visible) or "no parameters or locals")
+                                                     + " (plus fields, and names bound in binds)")
     for r in out.values():
         r["status"] = overall(r["checks"])
     return {"clauses": out, "notes": notes}

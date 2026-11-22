@@ -52,8 +52,12 @@ def java_analysis(request: dict, directory: Path, java: str = "java", timeout: i
     directory.mkdir(parents=True, exist_ok=True)
     request_path, output_path = directory / "analysis-request.json", directory / "analysis-output.json"
     save(request_path, request)
-    proc = run([java, os.environ.get("SPECREPAIR_HEAP", "-Xmx6g"), "-jar", str(tool_path("analysis_jar")), str(request_path), str(output_path)],
-               cwd=directory, timeout=timeout)
+    argv = [java, os.environ.get("SPECREPAIR_HEAP", "-Xmx6g"), "-jar", str(tool_path("analysis_jar")), str(request_path), str(output_path)]
+    try:
+        proc = run(argv, cwd=directory, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        # A busy node can slow the analysis down a lot: once more with three times the time.
+        proc = run(argv, cwd=directory, timeout=3 * timeout)
     (directory / "analysis-stderr.txt").write_text(proc.stderr)
     if proc.returncode:
         # The exception message line, not the trailing stack frame.

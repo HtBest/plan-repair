@@ -32,8 +32,9 @@ from .tools import save
 CONFIGS = (INFORMAL_PLAN_DEPS, GENERATED_SPECS, FILTERED_SPECS)
 MAX_RELATIONS = 40
 MAX_REASONS = 3
-# Code of the related methods, most closely related first, within these limits (characters).
-MAX_CODE = int(os.environ.get("SPECREPAIR_DEP_CODE_CHARS", "12000"))
+# Code of the related methods, most closely related first, within these limits (characters). Off by default: the
+# dependency context gives each method's location only, and the agent reads the code it needs with its own tools.
+MAX_CODE = int(os.environ.get("SPECREPAIR_DEP_CODE_CHARS", "0"))
 MAX_CODE_PER_METHOD = 3000
 
 SPEC_HEADER = """## Specifications of Related Methods
@@ -45,9 +46,15 @@ is. Use them to understand the intended behaviour; the repair is still validated
 - pre-ghost: values captured at method entry; post-ghost: values computed after a normal return (`ret` is the
   return value).
 - condition: what must hold after a normal return.
+- ensures: further conditions after a normal return; `from-test` names the test assertion a clause restates.
 - signals: the documented exception the method must throw when `when` holds at entry.
 - internal-conditions: what must hold when execution reaches the anchored statement, on paths where `when` holds.
 - checkable: false marks a condition quoted from documentation in natural language.
+{status}"""
+STATUS_NOTE = """Under each specification, "Test run" says how each clause fared when it was compiled into the current program and
+the tests were run: violated by the failing test (it describes behaviour the failing test needs), held on the tests that
+reached it, or not checked by any test (unverified: rely on it less). "unconfirmed" marks a clause the evidence review
+could not establish but that held wherever the tests ran it.
 """
 
 
@@ -111,12 +118,32 @@ def render_dependencies(deps: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-def render_specs(specs: list[dict], deps: dict, filtered: bool) -> str:
-    """Spec section: one YAML block per method, in dependency order."""
+def status_line(cid: str, status: dict) -> str:
+    """One clause's test-run status in words."""
+    outcome = status.get("runtime", "not_run")
+    if outcome == "exposes":
+        text = "violated by the failing test " + ", ".join(status.get("violated_by", [])[:2]) + " (behaviour the failing test needs)"
+    elif outcome == "holds":
+        text = "held on " + str(status.get("tests", 0)) + " tests"
+    elif status.get("from_test"):
+        text = "states what the test assertion " + status["from_test"] + " requires (written in words, not run)"
+    else:
+        text = "not checked by any test (unverified" + (": " + status["reason"] if status.get("reason") else "") + ")"
+    if status.get("aborted_by"):
+        text += "; on the failing test " + status["aborted_by"][0] + " the method threw before this could be checked"
+    return "- " + cid + ": " + text + ("; unconfirmed by the evidence review" if status.get("unconfirmed") else "")
+
+
+def render_specs(specs: list[dict], deps: dict, filtered: bool, statuses: dict | None = None) -> str:
+    """Spec section: one YAML block per method, in dependency order, with the test-run status of each clause."""
     order = {m["method"]: i for i, m in enumerate(deps["methods"])}
-    parts = [SPEC_HEADER.format(filtered=" and checked against that evidence" if filtered else "")]
+    parts = [SPEC_HEADER.format(filtered=" and checked against that evidence" if filtered else "", status=STATUS_NOTE if statuses else "")]
     for spec in sorted(specs, key=lambda s: order.get(s["method"], len(order))):
         parts.append("### " + spec["method"] + "\n```yaml\n" + dump([spec]).strip() + "\n```\n")
+        known = (statuses or {}).get(spec["method"]) or {}
+        lines = [status_line(cid, known[cid]) for cid, _, _ in clauses(spec) if cid in known]
+        if lines:
+            parts.append("Test run:\n" + "\n".join(lines) + "\n")
     return "\n".join(parts)
 
 
@@ -124,7 +151,8 @@ def with_clauses(specs: list[dict]) -> list[dict]:
     return [s for s in specs if "insufficient_evidence" not in s and clauses(s)]
 
 
-def build(context: dict, specs: list[dict], config: str, fallback_reason: str | None = None, sources: dict | None = None) -> dict:
+def build(context: dict, specs: list[dict], config: str, fallback_reason: str | None = None, sources: dict | None = None,
+          statuses: dict | None = None) -> dict:
     deps = dependency_context(context)
     dependencies = render_dependencies(deps)
     if config == INFORMAL_PLAN_DEPS:
@@ -133,7 +161,7 @@ def build(context: dict, specs: list[dict], config: str, fallback_reason: str | 
         used = with_clauses(specs)
         if not used and not fallback_reason:
             fallback_reason = "no method has a specification clause"
-        section = "" if fallback_reason else render_specs(used, deps, config == FILTERED_SPECS) + "\n" + dependencies
+        section = "" if fallback_reason else render_specs(used, deps, config == FILTERED_SPECS, statuses) + "\n" + dependencies
     by_method = {s["method"]: s for s in used}
     methods = [{"method": m["method"], "file": m["file"], "start_line": m["start_line"], "end_line": m["end_line"],
                 "declaration": m["declaration"], "spec": by_method.get(m["method"])} for m in deps["methods"]]
@@ -154,6 +182,8 @@ def prepare(bug: str, steps12: Path, step3: Path, step4: Path, output: Path) -> 
     filtered = load(filtered_path.read_text()) if filtered_path.exists() else []
     summary_path = step4 / bug / "summary.json"
     step4_summary = json.loads(summary_path.read_text()) if summary_path.exists() else None
+    status_path = step4 / bug / "filtered-status.json"
+    statuses = json.loads(status_path.read_text()) if status_path.exists() else None
     reasons = {
         GENERATED_SPECS: None if generated_path.exists() else "no Step 3 output",
         FILTERED_SPECS: None if filtered_path.exists() else "no Step 4 output",
@@ -164,7 +194,7 @@ def prepare(bug: str, steps12: Path, step3: Path, step4: Path, output: Path) -> 
     result = {"bug_id": bug}
     for config in CONFIGS:
         specs = generated if config == GENERATED_SPECS else filtered if config == FILTERED_SPECS else []
-        data = build(context, specs, config, reasons.get(config), sources)
+        data = build(context, specs, config, reasons.get(config), sources, statuses if config == FILTERED_SPECS else None)
         save(output / bug / (config + ".json"), data)
         (output / bug / (config + ".md")).write_text(data["prompt_section"] or "(fallback: " + str(data["fallback_reason"]) + ")\n")
         result[config] = {"fallback": data["fallback"], **data["stats"]}

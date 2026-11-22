@@ -31,9 +31,13 @@ def test_spec_configuration_renders_specs_and_dependencies():
     assert [m["spec"] for m in data["methods"]] == [None, SPEC]
 
 
-def test_dependency_context_includes_related_code_within_the_limit():
+def test_dependency_context_gives_locations_and_code_only_when_enabled(monkeypatch):
+    from specrepair import backend
     context = dict(CONTEXT, methods=[dict(CONTEXT["methods"][0], evidence={"code": "code:total"})],
                    evidence=[{"id": "code:total", "kind": "code", "text": "public int total() { return 0; }"}])
+    text = build(context, [], "informal_plan_deps")["prompt_section"]
+    assert "shop.Cart.total()" in text and "Code of the related methods" not in text and "return 0;" not in text
+    monkeypatch.setattr(backend, "MAX_CODE", 12000)
     text = build(context, [], "informal_plan_deps")["prompt_section"]
     assert "Code of the related methods" in text and "public int total() { return 0; }" in text
 

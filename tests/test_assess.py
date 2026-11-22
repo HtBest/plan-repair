@@ -168,6 +168,91 @@ def test_assessor_answers_are_validated_and_prompt_shows_checks():
     assert "CLAUSE condition (condition, evaluated at normal return" in text and "context unknown" in text and "[" + DOC + "]" in text
 
 
+def test_entry_exit_clauses_are_assessed_without_the_code_under_repair(monkeypatch):
+    import json
+    import re
+    from specrepair import assess
+    location = {"file": "shop/Cart.java", "method": "shop.Cart.total()", "anchor": "return sum;", "position": "before"}
+    spec = {"method": "shop.Cart.total()", "condition": "ret >= 0", "internal-conditions": [{"location": location, "when": "true", "condition": "sum >= 0"}]}
+    det = check_spec(spec, links(spec), CONTEXT, None, "no checkout")
+    entry_exit = prompt(CONTEXT, spec, {"condition": ["code:shop.Cart.total()"]}, det, others=frozenset({"internal[1]"}), implementation=False)
+    assert "public int total() { ... }" not in entry_exit and "Implementation: not shown" in entry_exit
+    assert "CLAUSE internal[1] (internal-conditions, assessed separately; context only" in entry_exit
+    assert "public int total() { ... }" in prompt(CONTEXT, spec, links(spec), det, others=frozenset({"condition"}))
+    # A contradicted verdict citing only the implementation is sent back, and downgraded if it stays that way.
+    only_code = {"clauses": [{"id": "condition", "verdict": "contradicted", "evidence": ["code:shop.Cart.total()"]}]}
+    assert "not only the implementation under repair" in answer_problems(only_code, ["condition"], CONTEXT, "code:shop.Cart.total()")[0]
+    assert answer_problems({"clauses": [{"id": "condition", "verdict": "contradicted", "evidence": [DOC]}]}, ["condition"], CONTEXT, "code:shop.Cart.total()") == []
+
+    def ask(messages, model):
+        ids = re.search(r"Assess every clause \((.*)\)\. Answer", messages[1]["content"]).group(1).split(", ")
+        return json.dumps({"clauses": [{"id": cid, "verdict": "contradicted", "evidence": ["code:shop.Cart.total()"], "revision": None} for cid in ids]}), {}
+    monkeypatch.setattr(assess, "ask", ask)
+    result = assess.assess_method(CONTEXT, spec, links(spec), det, "test-model")
+    assert len(result["log"]["conversations"]) == 2 and [c["implementation_shown"] for c in result["log"]["conversations"]] == [False, True]
+    assert {cid: v["verdict"] for cid, v in result["verdicts"].items()} == {"condition": "insufficient_evidence", "internal[1]": "insufficient_evidence"}
+    assert assess.decide({"status": "pass", "checks": {}}, result["verdicts"]["condition"], False)[1].startswith("assessor: contradicted without evidence")
+
+
+def test_signals_resting_on_a_failing_test_that_expects_a_result_fail():
+    context = dict(CONTEXT, tests=[{"trigger": "shop.CartTest::testThresholdIsInclusive", "failure": "failure:shop.CartTest::testThresholdIsInclusive",
+                                    "assertions": ["assertion:shop.CartTest.testThresholdIsInclusive():12"], "expects_exception": False}])
+    spec = {"method": "shop.Cart.total()", "signals": [{"exception": "java.lang.IllegalStateException", "when": "items.isEmpty()"}]}
+    det = check_spec(spec, {"signals[1]": ["assertion:shop.CartTest.testThresholdIsInclusive():12"]}, context, None, "no checkout")
+    assert det["clauses"]["signals[1]"]["status"] == "fail" and "expects a normal result" in det["clauses"]["signals[1]"]["checks"]["tests"]["problems"][0]
+    assert check_spec(spec, {"signals[1]": [DOC]}, context, None, "no checkout")["clauses"]["signals[1]"]["checks"]["tests"]["status"] == "pass"
+
+
+def test_duplicates_fail_and_mixed_precedence_warns():
+    spec = {"method": "shop.Cart.total()", "signals": [{"exception": "java.lang.IllegalStateException", "when": "items.isEmpty()"},
+                                                       {"exception": "java.lang.IllegalStateException", "when": "items.isEmpty()"}],
+            "condition": "ret == 0 && items.isEmpty() || ret > 0"}
+    result = check_spec(spec, None, None, None, "no checkout")["clauses"]
+    assert result["signals[2]"]["checks"]["format"]["problems"] == ["duplicate of signals[1]"] and result["signals[1]"]["checks"]["format"]["status"] == "pass"
+    assert any("mixes && and ||" in w for w in result["condition"]["warnings"])
+    assert not check_spec({"method": "m", "condition": "(a && b) || c"}, None, None, None, "x")["clauses"]["condition"]["warnings"]
+
+
+def test_an_inherited_contract_does_not_outweigh_the_failing_test(monkeypatch):
+    import json
+    from specrepair import assess
+    parent = "doc:shop.Pricing.total()"
+    context = dict(CONTEXT, methods=[dict(CONTEXT["methods"][0], overrides=[{"method": "shop.Pricing.total()", "evidence": parent}])],
+                   tests=[{"trigger": "shop.CartTest::t", "failure": "failure:shop.CartTest::t"}],
+                   evidence=CONTEXT["evidence"] + [{"id": parent, "kind": "doc", "text": "/** @throws X if empty */"},
+                                                   {"id": "failure:shop.CartTest::t", "kind": "failure", "text": "expected:<0>"}])
+    spec = {"method": "shop.Cart.total()", "condition": "ret == 0"}
+    det = check_spec(spec, None, None, None, "no checkout")
+    monkeypatch.setattr(assess, "ask", lambda messages, model: (json.dumps({"clauses": [
+        {"id": "condition", "verdict": "contradicted", "evidence": [parent], "revision": None}]}), {}))
+    on_test = assess.assess_method(context, spec, {"condition": ["failure:shop.CartTest::t"]}, det, "m")["verdicts"]["condition"]
+    assert on_test["verdict"] == "insufficient_evidence" and on_test["downgraded"].startswith("contradicted only by an inherited contract")
+    on_doc = assess.assess_method(context, spec, {"condition": [DOC]}, det, "m")["verdicts"]["condition"]
+    assert on_doc["verdict"] == "contradicted"
+
+
+def test_a_target_method_that_abstains_is_asked_once_for_the_test_expectation(monkeypatch):
+    import json
+    from specrepair import generate
+    method = dict(CONTEXT["methods"][0], selection={"reasons": ["failure location"], "executed": True, "rank": 1})
+    context = dict(CONTEXT, methods=[method], tests=[{"trigger": "shop.CartTest::t", "expectation": {
+        "assertion": "assertEquals(900, cart.total())", "line": 12, "required": "900", "computed": "cart.total()", "swapped": False}}])
+    answers = [{"method": "shop.Cart.total()", "insufficient_evidence": "no documentation", "insufficient_evidence_refs": [DOC]},
+               {"method": "shop.Cart.total()", "insufficient_evidence": None, "condition": {"expr": "ret == 900", "evidence": [DOC]}},
+               {"internal-conditions": []}]
+    asked = []
+    monkeypatch.setattr(generate, "ask", lambda messages, model: (asked.append(messages[-1]["content"]) or json.dumps(answers[len(asked) - 1]), {}))
+    result = generate.generate_method(context, method, "m")
+    # (the third request asks for internal conditions with the implementation)
+    assert len(asked) == 3 and "The test requires `900`" in asked[1] and result["spec"]["condition"] == "ret == 900"
+    assert result["log"]["attempts"][0]["insisted"] is True
+    # Not a target (not executed) and undocumented: the abstention stands.
+    asked.clear()
+    plain = dict(method, selection={"reasons": [], "executed": False, "rank": 1}, evidence={"code": "code:shop.Cart.total()"})
+    answers[1] = {"internal-conditions": []}
+    assert "insufficient_evidence" in generate.generate_method(dict(context, methods=[plain]), plain, "m")["spec"] and len(asked) == 2
+
+
 def test_render_and_javac_output():
     text, tags = render("a\nb\n", [(2, 0, 0, [("X", "t")])])
     assert text == "a\n\nX\nb\n" and tags == {3: "t"}
@@ -209,6 +294,8 @@ def test_internal_conditions_compile_at_their_anchor(javac):
     result = check_spec(spec, None, None, javac)["clauses"]
     assert [result["internal[%d]" % i]["status"] for i in range(1, 5)] == ["pass", "pass", "fail", "fail"]
     assert "does not occur" in result["internal[4]"]["checks"]["context"]["problems"][0]
+    # An unknown name: the names visible at the anchor come first, for the next round.
+    assert result["internal[3]"]["checks"]["context"]["problems"][0].startswith("visible at the anchor: item, cents (plus fields")
 
 
 def test_short_location_method_names_resolve_to_the_full_signature(javac):

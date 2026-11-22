@@ -83,7 +83,7 @@ def test_selection_ranks_executed_by_distance_and_reserves_unexecuted(checkout, 
     assert "shop.Discount.price(Lshop/Cart$Item;)I" in reached and "shop.Cart.total()I" in reached
     # The threshold condition controls the returned price: a real dependency path.
     assert reached["shop.Discount.price(Lshop/Cart$Item;)I"]["distance"] <= reached["shop.Cart$Item.cents()I"]["distance"] + 1
-    selected = select(index, [str(checkout.test_root)], [location], [graph], executed, Limits(max_methods=4, unexecuted_share=0.25))
+    selected = select(index, [str(checkout.test_root)], [location], [graph], executed, Limits(max_methods=4, unexecuted_share=0.25, max_near=0))
     names = [s.method for s in selected]
     assert len(selected) <= 4 and "shop.Discount.price(shop.Cart.Item)" in names and "shop.Cart.total()" in names
     assert all(s.executed for s in selected[:-1]) or any(not s.executed for s in selected)
@@ -91,6 +91,17 @@ def test_selection_ranks_executed_by_distance_and_reserves_unexecuted(checkout, 
     assert all(s.reasons for s in selected)
     unexecuted = [s for s in selected if not s.executed]
     assert all("not executed" in " ".join(s.reasons) for s in unexecuted)
+    # The budget grows with the bug: without a spectrum, every executed method within distance 1 is selected.
+    near = [n for n, d, ran, _ in select.ranked if ran and d <= 1]
+    small = Limits(max_methods=1, unexecuted_share=0.0)
+    grown = [s.method for s in select(index, [str(checkout.test_root)], [location], [graph], executed, small)]
+    assert grown == near and near
+    # With a spectrum, distance 2 counts too, best score first, and generic methods (low score) are left out.
+    pool = [(n, d) for n, d, ran, _ in select.ranked if ran and d <= 2]
+    far = [n for n, d in pool if d > 0][-1]
+    scores = {n: {"ochiai": 0.05 if n == far else 0.5, "failing": 1, "passing": 3} for n, _ in pool}
+    ranked = [s.method for s in select(index, [str(checkout.test_root)], [location], [graph], executed, small, None, scores)]
+    assert far not in ranked and set(ranked) == {n for n, _ in pool} - {far}
 
 
 @pytest.mark.integration
@@ -115,7 +126,48 @@ def test_context_file_has_evidence_ids_locations_and_structure(checkout, tmp_pat
     test = context["tests"][0]
     assert evidence[test["source"]]["kind"] == "test" and any("assertEquals(900" in evidence[a]["text"] for a in test["assertions"])
     assert test["failure_location"]["note"].startswith("Where the failure is observed")
+    assert test["expectation"] == {"assertion": "assertEquals(900, cart.total())", "line": 12, "required": "900", "computed": "cart.total()",
+                                   "swapped": False, "required_value": "900", "computed_value": "1000"}
+    assert test["expects_exception"] is False
+    assert "Contract inherited from shop.Pricing" in evidence[price["overrides"][0]["evidence"]]["note"]
     assert json.loads((tmp_path / "b/context.json").read_text())["schema_version"] == "1.0"
+
+
+SWAPPED = """package m;
+import org.junit.Test;
+public class ComplexTest {
+    @Test public void zero() { assertEquals(Complex.ZERO.reciprocal(), Complex.INF); }
+    @Test public void tolerance() { assertEquals("msg", 1.5, half(3), 1e-9); }
+    @Test(expected = ArithmeticException.class) public void throwsOnZero() { divide(1, 0); }
+    public void caught() { try { divide(1, 0); fail("no exception"); } catch (ArithmeticException e) { } }
+    public void checked() {
+        try { divide(1, 0); fail("no exception"); }
+        catch (ArithmeticException e) {
+            assertTrue(e.getMessage().contains("zero"));
+        }
+    }
+}
+"""
+
+
+def test_assertion_reading_and_swapped_arguments(tmp_path):
+    from specrepair.context import expectation, expects_exception
+    (tmp_path / "m").mkdir()
+    (tmp_path / "m/ComplexTest.java").write_text(SWAPPED)
+    index = SourceIndex([str(tmp_path)])
+    test = lambda name: index.methods["m.ComplexTest." + name + "()"]
+    # The computed value is passed first: the message's labels are swapped, and the requirement is Complex.INF.
+    read = expectation(test("zero"), 4, "expected:<(NaN, NaN)> but was:<(Infinity, Infinity)>")
+    assert (read["required"], read["computed"], read["swapped"]) == ("Complex.INF", "Complex.ZERO.reciprocal()", True)
+    assert (read["required_value"], read["computed_value"]) == ("(Infinity, Infinity)", "(NaN, NaN)")
+    read = expectation(test("tolerance"), 5, "")
+    assert (read["required"], read["computed"], read["swapped"]) == ("1.5", "half(3)", False) and "required_value" not in read
+    assert expectation(test("zero"), 5, "") is None
+    assert [expects_exception(test(n)) for n in ("zero", "throwsOnZero", "caught")] == [False, True, True]
+    # With the failing line: only a try { ... fail() } catch around it counts.
+    assert expects_exception(test("caught"), 7) is True and expects_exception(test("caught"), 4) is False
+    # A failed check on the caught exception (e.g. its message): the test still expects the exception.
+    assert expects_exception(test("checked"), 11) is True
 
 
 @pytest.mark.integration

@@ -1,10 +1,14 @@
 import os
+from autogpt.commands.ground_truth import hidden, UNKNOWN_FILE
+from autogpt.commands.test_timeout import run_tests_command, timeout_message
 import shutil
 import subprocess
 from pathlib import Path
 import re
 import json
 from autogpt.logs import logger
+
+import d4j_checkout
 
 
 def get_info(name: str, index: int, workspace) -> str:
@@ -97,13 +101,13 @@ def run_defects4j_tests(name: str, index:int, workspace, restore_after: bool = T
         logger.debug(
             f"Auto-GPT is running in a Docker container; executing tests directly..."
         )
-        result = subprocess.run(
-            [cmd],
-            capture_output=True,
-            encoding="utf8",
-            cwd=workspace,
-            shell=True
-        )
+        result = run_tests_command(cmd, workspace)
+        if result is None:
+            with open(os.path.join(workspace, folder_name+"_test.txt"), "w") as testrf:
+                testrf.write("")
+            if restore_after:
+                run_checkout(name, index, workspace)
+            return timeout_message()
         if result.returncode == 0:
             logger.debug(
                 "NO ERROR IF: " +result.stdout)
@@ -140,44 +144,15 @@ def run_defects4j_tests(name: str, index:int, workspace, restore_after: bool = T
     # TODO("Adapt this code later to run inside docker if it's not already running")
 
 def run_checkout(name: str, index:int, workspace):
-    cmd_temp = "defects4j checkout -p {} -v {}b -w {}"
+    """Undo the changes that you made to the project and restore the original content of all files"""
     folder_name = "_".join([name.lower(), str(index), "buggy"])
-    workspace_dir = os.path.join("auto_gpt_workspace", folder_name)
-    if os.path.exists(workspace_dir):
-        shutil.rmtree(workspace_dir)
-    cmd = cmd_temp.format(name, index, folder_name)
-
-    """Undo the changes that you made to the project and restore the original content of all files
-
-    Args:
-        name (str): The name of the project
-        index (int): The number of the target bug
-        agent (Agent): The agent piloting the execution 
-    Returns:
-        str: The output of the checkout command
-    """
     logger.info(
         f"Restoring project '{name}', bug number {index}, in working directory '{workspace}'"
     )
-
-    if we_are_running_in_a_docker_container():
-        logger.debug(
-            f"Auto-GPT is running in a Docker container; executing tests directly..."
-        )
-        result = subprocess.run(
-            [cmd],
-            capture_output=True,
-            encoding="utf8",
-            cwd=workspace,
-            shell=True
-        )
-        if result.returncode == 0:
-            return "The changed files were restored to their original content"
-        else:
-            return f"Error: {result.stderr}"
-    else:
-        logger.debug("Auto-GPT is not running in a Docker container")
-        return "Tricky situation! Auto-GPT is not running in a Docker container"
+    error = d4j_checkout.checkout(name, index, os.path.join(workspace, folder_name))
+    if not error:
+        return "The changed files were restored to their original content"
+    return f"Error: {error}"
 
 def we_are_running_in_a_docker_container() -> bool:
     """Check if we are running in a Docker container
@@ -220,6 +195,8 @@ def extract_failing_test(output_message):
         return None
 
 def get_edited_files(name, index):
+    if hidden():
+        return []
     target_file = "defects4j/framework/projects/{name}/patches/{index}.src.patch".format(name=name, index=index)
     with open(target_file) as ptf:
         diff_content = ptf.readlines()
@@ -232,6 +209,8 @@ def get_edited_files(name, index):
 
 
 def extract_lines_range(name, index):
+    if hidden():
+        return []
     import whatthepatch
     target_file = "defects4j/framework/projects/{name}/patches/{index}.src.patch".format(name=name, index=index)
     with open(target_file) as ptf:
@@ -251,6 +230,8 @@ def extract_lines_range(name, index):
     return min_max
 
 def get_localization(name, index):
+    if hidden():
+        return ""
     localization_dir = "defects4j/buggy-lines"
     methods_dir = "defects4j/buggy-methods"
     file_name = "{}-{}.buggy.lines".format(name, index)
@@ -279,6 +260,8 @@ def get_localization(name, index):
     return lines_info + "\n" + methods_info
 
 def get_list_of_buggy_lines(name, index):
+    if hidden():
+        return []
     localization_dir = "defects4j/buggy-lines"
     methods_dir = "defects4j/buggy-methods"
     file_name = "{}-{}.buggy.lines".format(name, index)
@@ -618,6 +601,8 @@ def execute_command(
         return f"Error: {str(e)}"
 
 def get_detailed_list_of_buggy_lines(name, index):
+    if hidden():
+        return ""
     localization_dir = "defects4j/buggy-lines"
     methods_dir = "defects4j/buggy-methods"
     file_name = "{}-{}.buggy.lines".format(name, index)
@@ -651,9 +636,12 @@ def parse_buggy_lines(buggy_lines):
 
 
 def create_fix_template(project_name, bug_number):
-	with open("defects4j/buggy-lines/{}-{}.buggy.lines".format(project_name, bug_number)) as bgl:
-		buggy_lines = bgl.read().splitlines()
-	parsed_lines = parse_buggy_lines(buggy_lines)
+	if hidden():
+		parsed_lines = {UNKNOWN_FILE: []}
+	else:
+		with open("defects4j/buggy-lines/{}-{}.buggy.lines".format(project_name, bug_number)) as bgl:
+			buggy_lines = bgl.read().splitlines()
+		parsed_lines = parse_buggy_lines(buggy_lines)
 	
 	fix_template = []
 	for key in parsed_lines:

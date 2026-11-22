@@ -240,7 +240,9 @@ def retry_api(
                         user_warned = True
 
                 except (APIError, Timeout) as e:
-                    if (e.http_status not in [429, 502]) or (attempt == max_attempts):
+                    # A read timeout has no http_status; one slow reply should not end the run
+                    retryable = isinstance(e, Timeout) or e.http_status in [429, 500, 502, 503, 504]
+                    if not retryable or attempt == max_attempts:
                         raise
 
                 backoff = backoff_base ** (attempt + 2)

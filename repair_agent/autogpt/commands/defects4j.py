@@ -4,6 +4,8 @@ COMMAND_CATEGORY = "defects4j"
 COMMAND_CATEGORY_TITLE = "Run Tests"
 
 import os
+from autogpt.commands.ground_truth import hidden, UNKNOWN_FILE
+from autogpt.commands.test_timeout import run_tests_command, timeout_message
 import shutil
 import subprocess
 import re
@@ -14,6 +16,8 @@ import time
 from autogpt.agents.agent import Agent
 from autogpt.command_decorator import command
 from autogpt.logs import logger
+
+import d4j_checkout
 
 import javalang
 from create_files_index import list_java_files
@@ -77,9 +81,12 @@ def parse_buggy_lines(buggy_lines):
     return parsed_lines
 
 def create_fix_template(project_name, bug_number):
-    with open("defects4j/buggy-lines/{}-{}.buggy.lines".format(project_name, bug_number)) as bgl:
-        buggy_lines = bgl.read().splitlines()
-    parsed_lines = parse_buggy_lines(buggy_lines)
+    if hidden():
+        parsed_lines = {UNKNOWN_FILE: []}
+    else:
+        with open("defects4j/buggy-lines/{}-{}.buggy.lines".format(project_name, bug_number)) as bgl:
+            buggy_lines = bgl.read().splitlines()
+        parsed_lines = parse_buggy_lines(buggy_lines)
 
     fix_template = []
     for key in parsed_lines:
@@ -98,6 +105,8 @@ def create_fix_template(project_name, bug_number):
     return fix_template_str
 
 def create_deletion_template(project_name, bug_number):
+    if hidden():
+        return None
     with open("defects4j/buggy-lines/{}-{}.buggy.lines".format(project_name, bug_number)) as bgl:
         buggy_lines = bgl.read().splitlines()
     parsed_lines = parse_buggy_lines(buggy_lines)
@@ -116,44 +125,15 @@ def create_deletion_template(project_name, bug_number):
 
 
 def run_checkout(project_name: str, bug_index:int, agent: Agent):
-    cmd_temp = "defects4j checkout -p {} -v {}b -w {}"
+    """Undo the changes that you made to the project and restore the original content of all files"""
     folder_name = "_".join([project_name.lower(), str(bug_index), "buggy"])
-    workspace_dir = os.path.join("auto_gpt_workspace", folder_name)
-    if os.path.exists(workspace_dir):
-        shutil.rmtree(workspace_dir)
-    cmd = cmd_temp.format(project_name, bug_index, folder_name)
-
-    """Undo the changes that you made to the project and restore the original content of all files
-
-    Args:
-        project_name (str): The name of the project
-        bug_index (int): The number of the target bug
-        agent (Agent): The agent piloting the execution 
-    Returns:
-        str: The output of the checkout command
-    """
     logger.info(
         f"Restoring project '{project_name}', bug number {bug_index}, in working directory '{agent.config.workspace_path}'"
     )
-
-    if we_are_running_in_a_docker_container():
-        logger.debug(
-            f"Auto-GPT is running in a Docker container; executing tests directly..."
-        )
-        result = subprocess.run(
-            [cmd],
-            capture_output=True,
-            encoding="utf8",
-            cwd=agent.config.workspace_path,
-            shell=True
-        )
-        if result.returncode == 0:
-            return "The changed files were restored to their original content"
-        else:
-            return f"Error: {result.stderr}"
-    else:
-        logger.debug("Auto-GPT is not running in a Docker container")
-        return "Tricky situation! Auto-GPT is not running in a Docker container"
+    error = d4j_checkout.checkout(project_name, bug_index, os.path.join(agent.config.workspace_path, folder_name))
+    if not error:
+        return "The changed files were restored to their original content"
+    return f"Error: {error}"
 
 def undo_changes(project_name: str, bug_index: int, agent: Agent) -> str:
     """Undo the changes that you made to the project and restore the original content of all files
@@ -217,13 +197,12 @@ def run_defects4j_tests(project_name: str, bug_index:int, agent: Agent):
         logger.debug(
             f"Auto-GPT is running in a Docker container; executing tests directly..."
         )
-        result = subprocess.run(
-            [cmd],
-            capture_output=True,
-            encoding="utf8",
-            cwd=agent.config.workspace_path,
-            shell=True
-        )
+        result = run_tests_command(cmd, agent.config.workspace_path)
+        if result is None:
+            with open(os.path.join(agent.config.workspace_path, folder_name+"_test.txt"), "w") as testrf:
+                testrf.write("")
+            undo_changes(project_name, bug_index, agent)
+            return timeout_message()
         if result.returncode == 0:
             logger.debug(
                 "NO ERROR IF: " +result.stdout)
@@ -692,6 +671,8 @@ def execute_write_range(project_name, bug_index, changes_dicts, agent):
     return "Lines written successfully, the result of running test cases on the modified code is the following:\n" + run_ret
 
 def get_edited_files(name, index):
+    if hidden():
+        return []
     target_file = "defects4j/framework/projects/{name}/patches/{index}.src.patch".format(name=name, index=index)
     with open(target_file) as ptf:
         diff_content = ptf.readlines()
@@ -708,6 +689,8 @@ def extract_file_name(diff_line):
 
 
 def extract_lines_range(name, index):
+    if hidden():
+        return []
     import whatthepatch
     target_file = "defects4j/framework/projects/{name}/patches/{index}.src.patch".format(name=name, index=index)
     with open(target_file) as ptf:
@@ -1300,6 +1283,8 @@ def extract_similar_functions_calls(project_name:str, bug_index: str, file_path:
 
 
 def get_localization(name, index):
+    if hidden():
+        return ""
     localization_dir = "defects4j/buggy-lines"
     methods_dir = "defects4j/buggy-methods"
     file_name = "{}-{}.buggy.lines".format(name, index)
@@ -1533,6 +1518,8 @@ def extract_targeted_lines(changes_dicts):
     return [int(i) for i in targeted_lines]
 
 def get_list_of_buggy_lines(name, index):
+    if hidden():
+        return []
     localization_dir = "defects4j/buggy-lines"
     methods_dir = "defects4j/buggy-methods"
     file_name = "{}-{}.buggy.lines".format(name, index)

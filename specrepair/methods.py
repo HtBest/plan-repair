@@ -10,7 +10,19 @@ callers/callees of related methods are added with their own distance.
 Selection splits candidates into those the failing tests executed (JaCoCo
 coverage, plus stack frames) and those that are only statically related, ranks
 each group by distance, and fills a method budget with a reserved share for
-unexecuted ones. Every selected method carries the reasons it was included.
+unexecuted ones. The budget grows with the bug: executed candidates within
+`near_distance` of the failure are selected as long as the spectrum ranks them
+as specific to the failure (Ochiai >= `min_ochiai`; the failure location always),
+best first, up to `max_near`; `max_methods` is the minimum. Every selected method
+carries the reasons it was included.
+
+With the spectrum (SPECREPAIR_SPECTRUM, on by default), the executed candidates
+nearest the failure also get a hit counter and the failing tests' classes run
+once more with the passing tests of the related classes: within one distance,
+executed candidates are then ranked by their Ochiai score (run by the failing
+tests, rarely by passing ones). Only the buggy program and its tests are used.
+The test classes that ran each method are kept (`spectrum.classes`) so Step 4
+runs the tests that reach the specified methods.
 """
 from __future__ import annotations
 
@@ -32,21 +44,26 @@ ASSERTION_ERRORS = re.compile(r"(AssertionFailedError|AssertionError|ComparisonF
 @dataclass
 class Limits:
     max_depth: int = 4                 # method boundaries crossed from the failure location
-    # TODO(experiments): choose the budget with a small ablation on a random sample of bugs
-    # (e.g. 8 / 12 / 16 / 20 via SPECREPAIR_MAX_METHODS): repair results, Step 3-4 cost and prompt size.
-    max_methods: int = 12              # selected methods per bug
+    # The budget is dynamic (see select): executed candidates near the failure, ranked by the spectrum, up to max_near;
+    # max_methods is the minimum, filled in the usual order when fewer are near.
+    max_methods: int = 12              # selected methods per bug, at least
+    near_distance: int = 2             # executed candidates this close to the failure are near ...
+    max_near: int = 24                 # ... and selected up to this many (twice the minimum: Step 3-4 cost and prompt size)
+    min_ochiai: float = 0.1            # near methods below this spectrum score (run by ~100 passing tests per failing one) are generic
     unexecuted_share: float = 0.25     # budget reserved for statically related, unexecuted methods
     max_statements: int = 400000       # analysis bound on reached SDG statements
     heap_model: str = "allocation-site"  # or "type-field" (coarser heap locations)
     executed_lines_only: bool = True   # follow dependencies only through lines the failing test ran
     include_tests: bool = False        # test-code methods are context, not repair targets
     runtime_edge_cost: int = 2         # distance added per recorded runtime call edge (static edges cost 1)
+    spectrum_methods: int = 200        # executed candidates that get a hit counter (0 = no spectrum)
 
     @classmethod
     def from_env(cls) -> "Limits":
         values = {}
         for name, kind in (("max_depth", int), ("max_methods", int), ("unexecuted_share", float), ("max_statements", int), ("heap_model", str),
-                           ("runtime_edge_cost", int)):
+                           ("runtime_edge_cost", int), ("spectrum_methods", int),
+                           ("near_distance", int), ("max_near", int), ("min_ochiai", float)):
             raw = os.environ.get("SPECREPAIR_" + name.upper())
             if raw:
                 values[name] = kind(raw)
@@ -63,6 +80,7 @@ class Selected:
     distance: int
     rank: int
     reasons: list[str] = field(default_factory=list)
+    test_classes: list[str] = field(default_factory=list)    # test classes that ran the method (spectrum)
 
 
 def failure_location(trace: str, index: SourceIndex, test_roots: list[str]) -> dict[str, Any]:
@@ -196,8 +214,9 @@ def test_vocabulary(index: SourceIndex, locations: list[dict]) -> str:
 
 
 def select(index: SourceIndex, test_roots: list[str], locations: list[dict], graphs: list[dict], executed: set[str], limits: Limits,
-           runtime: list[list[dict]] | None = None) -> list[Selected]:
-    """Merge per-test neighbourhoods (plus recorded runtime call edges) and fill the method budget."""
+           runtime: list[list[dict]] | None = None, scores: dict[str, dict] | None = None) -> list[Selected]:
+    """Merge per-test neighbourhoods (plus recorded runtime call edges) and fill the method budget.
+    `scores`: the spectrum per method signature; executed methods are ranked by it first."""
     candidates: dict[str, dict] = {}
     vocabulary = test_vocabulary(index, locations)
 
@@ -277,14 +296,26 @@ def select(index: SourceIndex, test_roots: list[str], locations: list[dict], gra
         m = entry["method"]
         entry["named_by_test"] = bool(re.search(r"\b" + re.escape(m.owner.rsplit(".", 1)[-1]) + r"\b", vocabulary))
         entry["plumbing"] = m.name in ("<init>", "<clinit>") or (m.end - m.start <= 2 and not m.parameters)
-    order = lambda e: (e["distance"], not e["value_flow"], -len(e["tests"]), not e["named_by_test"], e["plumbing"],
+    spectrum_of = lambda e: round((scores or {}).get(e["method"].signature, {}).get("ochiai", 0.0), 2) if scores else 0.0
+    # The spectrum breaks ties within a distance; it never moves a method ahead of a nearer one.
+    order = lambda e: (e["distance"], -spectrum_of(e), not e["value_flow"], -len(e["tests"]), not e["named_by_test"], e["plumbing"],
                        -e.get("slice_lines", 0), e["method"].signature)
     executed_group.sort(key=order)
     static_group.sort(key=order)
+    # Dynamic budget: the executed methods near the failure (distance <= near_distance), as many as there are up to max_near.
+    # Within them the failure location (distance 0) comes first, then the spectrum decides: methods the failing tests run
+    # and few passing tests run first; generic ones that most passing tests run (Ochiai < min_ochiai) are left out.
+    # Without a spectrum only distances 0-1 count as near. max_methods is the minimum, filled in the usual order.
+    near = [e for e in executed_group if e["distance"] <= (limits.near_distance if scores else min(1, limits.near_distance))]
+    if scores:
+        near.sort(key=lambda e: (e["distance"] > 0, -spectrum_of(e)) + order(e))
+        near = [e for e in near if e["distance"] == 0 or spectrum_of(e) >= limits.min_ochiai]
+    near = near[:limits.max_near]
+    rest = [e for e in executed_group if all(e is not n for n in near)]
     reserved = min(len(static_group), int(round(limits.max_methods * limits.unexecuted_share)))
-    take_executed = min(len(executed_group), limits.max_methods - reserved)
-    take_static = min(len(static_group), limits.max_methods - take_executed)
-    chosen = executed_group[:take_executed] + static_group[:take_static]
+    chosen_executed = near + rest[:max(0, limits.max_methods - reserved - len(near))]
+    take_static = min(len(static_group), max(reserved, limits.max_methods - len(chosen_executed)))
+    chosen = chosen_executed + static_group[:take_static]
     select.ranked = [(e["method"].signature, e["distance"], e["method"].bytecode_signature in executed, e["value_flow"]) for e in sorted(executed_group + static_group, key=order)]
     select.order = order
     result = []
@@ -296,7 +327,11 @@ def select(index: SourceIndex, test_roots: list[str], locations: list[dict], gra
             reasons.append("related to " + str(len(entry["tests"])) + " of " + str(len(locations)) + " failing tests")
         if entry["named_by_test"]:
             reasons.append("its class is named in the failing test code")
-        result.append(Selected(m.signature, m.bytecode_signature, index.relative(m.file), sorted(entry["lines"]), executed_flag, entry["distance"], rank, reasons))
+        hit = (scores or {}).get(m.signature)
+        if hit:
+            reasons.append("run by " + str(hit["failing"]) + " failing and " + str(hit["passing"]) + " passing tests (Ochiai " + str(hit["ochiai"]) + ")")
+        result.append(Selected(m.signature, m.bytecode_signature, index.relative(m.file), sorted(entry["lines"]), executed_flag, entry["distance"], rank, reasons,
+                               list((hit or {}).get("classes", []))))
     return result
 
 
@@ -344,6 +379,20 @@ def identify(co: Checkout, output: Path, limits: Limits | None = None) -> dict:
             record.update(status="FAILED", error=str(exc)[:1500])
         per_test.append(record)
     selected = select(index, test_roots, locations, graphs, executed, limits, runtime) if locations else []
+    spectrum_run = {"status": "not run"}
+    if selected and limits.spectrum_methods > 0 and os.environ.get("SPECREPAIR_SPECTRUM", "1") != "0":
+        candidates = [m for m, _, ran, _ in getattr(select, "ranked", []) if ran][:limits.spectrum_methods]
+        try:
+            from .check import Javac
+            from .runtime import spectrum
+            javac = Javac(str(Path(co.java).with_name("javac")) if co.java != "java" else "javac", co.classpath, index, output / "spectrum-javac")
+            javac.checkout = co
+            scores, spectrum_run = spectrum(javac, candidates, output / "spectrum")
+            if scores:
+                selected = select(index, test_roots, locations, graphs, executed, limits, runtime, scores)
+                spectrum_run["top"] = sorted(({"method": k, **v} for k, v in scores.items()), key=lambda r: -r["ochiai"])
+        except Exception as exc:          # the spectrum only reorders; Step 1 stands without it
+            spectrum_run = {"status": "failed", "reason": str(exc)[:1000]}
     edges = []
     keep = {s.bytecode for s in selected}
     for calls in runtime:
@@ -362,7 +411,7 @@ def identify(co: Checkout, output: Path, limits: Limits | None = None) -> dict:
     unique = {tuple(sorted(e.items())): e for e in edges}
     ranked = getattr(select, "ranked", [])
     result = {"bug_id": co.bug_id, "status": "PASS" if selected else "FAILED", "limits": asdict(limits), "tests": per_test,
-              "selected": [asdict(s) for s in selected], "relationships": list(unique.values()),
+              "selected": [asdict(s) for s in selected], "relationships": list(unique.values()), "spectrum": spectrum_run,
               "candidates": {"total": len(ranked), "top": [{"method": m, "distance": d, "executed": x, "value_flow": v} for m, d, x, v in ranked[:60]]},
               "note": "Failure locations are starting points, not assumed bug locations."}
     save(output / "methods.json", result)

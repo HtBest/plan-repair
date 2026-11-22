@@ -18,7 +18,9 @@ CONTEXT = {
 
 
 def test_prompt_labels_evidence_and_marks_code_as_structure():
-    text = prompt(CONTEXT, CONTEXT["methods"][0])
+    # The entry/exit request does not show the method's own body; the internal-conditions request does.
+    assert "[code:" not in prompt(CONTEXT, CONTEXT["methods"][0]) and "Implementation: not shown" in prompt(CONTEXT, CONTEXT["methods"][0])
+    text = prompt(CONTEXT, CONTEXT["methods"][0], implementation=True)
     assert "[doc:shop.Cart.total()] Documentation" in text
     assert "structural context, not a description of correct behaviour" in text
     assert text.index("[doc:") < text.index("[code:")
