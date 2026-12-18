@@ -65,7 +65,7 @@ Tested on Ubuntu 22.04 (Unity HPC cluster and AWS c6i.8xlarge).
 - Tool paths can be overridden with `SPECREPAIR_DEFECTS4J`, `SPECREPAIR_JACOCO_AGENT`, `SPECREPAIR_JACOCO_CLI`, `SPECREPAIR_ANALYSIS_JAR`.
 
 ```bash
-git clone https://github.com/HtBest/plan-repair.git && cd plan-repair && git checkout swel-port
+git clone https://github.com/HtBest/plan-repair.git && cd plan-repair
 python3 -m venv .venv && .venv/bin/pip install -e ".[test]"
 mvn -q -f java-analysis/pom.xml package          # -> java-analysis/target/java-analysis-0.1.0.jar
 mvn -q -f java-agent/pom.xml package             # -> java-agent/target/call-recorder-0.1.0.jar
