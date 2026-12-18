@@ -9,8 +9,7 @@
     "external_fix_strategy": 0,
     "commands_limit": 40,
     "stagnation_control": {
-        "same_command_repeat_limit": 3,
-        "max_consecutive_info_commands": 12
+        "same_command_repeat_limit": 3
     },
     "spec_level": "informal_plan",
     "use_spec_verifier": true,

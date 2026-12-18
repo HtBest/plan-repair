@@ -12,6 +12,8 @@ Configurations (Step 6):
 - informal_plan_deps:  the informal plan plus the dependency context.
 - generated_specs:     Step 3 candidate specs plus the dependency context.
 - filtered_specs:      Step 4 filtered specs plus the dependency context.
+- diagnosed_specs:     the diagnosis-first specification section (specrepair.diagnose) plus the
+                       dependency context.
 
 When a spec configuration has no spec (`fallback: true`), the repair is not
 run: it would be the same as the no-spec control run, whose result Step 6
@@ -30,8 +32,9 @@ INFORMAL_PLAN = "informal_plan"
 INFORMAL_PLAN_DEPS = "informal_plan_deps"
 GENERATED_SPECS = "generated_specs"
 FILTERED_SPECS = "filtered_specs"
-CONFIGS = (INFORMAL_PLAN, INFORMAL_PLAN_DEPS, GENERATED_SPECS, FILTERED_SPECS)
-SPEC_CONFIGS = (GENERATED_SPECS, FILTERED_SPECS)
+DIAGNOSED_SPECS = "diagnosed_specs"
+CONFIGS = (INFORMAL_PLAN, INFORMAL_PLAN_DEPS, GENERATED_SPECS, FILTERED_SPECS, DIAGNOSED_SPECS)
+SPEC_CONFIGS = (GENERATED_SPECS, FILTERED_SPECS, DIAGNOSED_SPECS)
 NO_SPEC = "NO_SPEC"   # failure reason when a spec configuration has no spec and the repair is not run
 
 
@@ -63,7 +66,7 @@ def spec_result(data: dict, project: str, bug_index: Any, max_attempts: Optional
     """A result in the shape both backends' `generate_spec` callers and recorders expect."""
     fallback = bool(data.get("fallback"))
     stats = data.get("stats") or {}
-    verdict = "FALLBACK" if fallback else {GENERATED_SPECS: "GENERATED", FILTERED_SPECS: "FILTERED"}.get(data["config"], "CONTEXT")
+    verdict = "FALLBACK" if fallback else {GENERATED_SPECS: "GENERATED", FILTERED_SPECS: "FILTERED", DIAGNOSED_SPECS: "DIAGNOSED"}.get(data["config"], "CONTEXT")
     summary = "{}: {} methods with specs, {} clauses, {} prompt chars{}".format(
         data["config"], stats.get("methods_with_spec", 0), stats.get("clauses", 0), stats.get("prompt_chars", 0),
         "; fallback: " + str(data.get("fallback_reason")) if fallback else "")

@@ -1,0 +1,181 @@
+bug,verdict,reason
+Chart-11,correct,Identical fix: iterator2 uses p2.
+Chart-12,correct,"Registers plot as dataset change listener in constructor, same effect as dev's setDataset call."
+Chart-13,incorrect,"Agent also clamps w[4] to at least 0. When the left/right blocks report widths above the constraint (e.g. an EmptyBlock ignoring it), the center width and right-block x differ from dev's negative w[4]."
+Chart-16,correct,Identical to developer fix.
+Chart-17,incorrect,"Agent weakens createCopy validation: createCopy(2,-1) now returns empty copy instead of throwing IllegalArgumentException; dev instead reimplements clone() via super.clone + deep-cloned data."
+Chart-20,correct,Identical fix: pass outlinePaint/outlineStroke to super.
+Chart-24,correct,Identical to developer fix: uses clamped v instead of value.
+Chart-7,correct,Identical to developer fix: use maxMiddleIndex instead of minMiddleIndex.
+Chart-9,correct,"Treats startIndex > endIndex as empty range, same as developer's added condition."
+Cli-1,incorrect,"Agent only adds a names lookup to hasOption. hasOption(""-f"") (with hyphen) and getOptionObject(longName) still fail, while dev resolves both by stripping hyphens and matching opt or longOpt."
+Cli-10,correct,"Copies required options into a new mutable list (LinkedList vs ArrayList), same behaviour."
+Cli-12,correct,"Splits --foo=value into option and value when prefix is a known option, same as dev."
+Cli-14,incorrect,"Agent only makes FileValidator tolerate File objects; double validation of required present options remains, so e.g. NumberValidator on a required option still fails with ClassCastException."
+Cli-17,incorrect,"With stopAtNonOption, agent adds the rest of the token after the first known option. ""-ab"" with flags a and b gives tokens -a, b instead of -a, -b; ""-a"" alone adds an empty token."
+Cli-18,incorrect,"Unknown '-x' now burst: with stopAtNonOption true agent emits '--','x' (or 'x' as arg value) instead of '-x'; with false agent adds '-x' (throws), dev drops it."
+Cli-19,incorrect,"Agent forces stopAtNonOption=true, setting eatTheRest for unknown short option. Args '-f -x -ab' (f takes arg): agent passes '-ab' raw (UnrecognizedOption), dev bursts it into -a -b."
+Cli-2,incorrect,"Test-specific: hard-codes token.equals(""-something""); general burst-token handling (e.g. -ab with non-option b) remains buggy, unlike dev's add-token-and-break fix."
+Cli-26,correct,Both wrap option creation in try/finally to always reset OptionBuilder.
+Cli-32,correct,Added guard is false initially so loop never runs; equivalent to developer removing the loop.
+Cli-36,incorrect,"Partial: only OptionGroup's map becomes LinkedHashMap; Options.optionGroups remains HashMap, so getOptionGroups() order still nondeterministic, unlike dev."
+Cli-40,correct,Same fix: throw ParseException for unsupported class; only message differs.
+Cli-5,correct,Identical null guard in stripLeadingHyphens.
+Cli-9,correct,Both join missing option names with comma-space separators; equivalent output.
+Closure-108,incorrect,Test-specific: hard-codes 'ns.' prefix in Preconditions check; dev skips injected declarations. Other alias namespaces still fail.
+Closure-122,incorrect,"Agent warns on any star, optional whitespace, at-sign anywhere, e.g. ""/* x *@ y */"" or ""a*@"" mid-line. Dev requires the * right after / or a newline plus indentation, and a letter after @."
+Closure-145,incorrect,"Agent wraps every LABEL child in a block; dev only when the labeled statement is a function/do. E.g. `if(x) a: foo();` agent prints `if(x){a:foo()}`, dev `if(x)a:foo()`."
+Closure-16,correct,Recursively expanding the alias chain at collection time gives the same fully qualified type name as dev's lazy expansion from the rewritten alias definition. Only cyclic or self-referential aliases (invalid code) differ.
+Closure-2,correct,"Agent returns early when implicitProto is null; dev iterates an empty set then recurses into getCtorExtendedInterfaces, which is empty for such unresolved/proxy types, so no observable difference."
+Closure-20,correct,Same condition as developer fix.
+Closure-25,correct,"Calls backwardsInferenceFromCallSite for constructor after traversing all children, same as dev."
+Closure-5,correct,DELPROP forces else-branch returning false since isVarOrSimpleAssignLhs is false; equivalent.
+Closure-53,correct,"When only TRUE node remains, uses it directly as replacement; equivalent to dev's empty-nodes TRUE case."
+Closure-57,correct,Both only take target string when node is STRING; className otherwise stays null.
+Closure-78,correct,Removes the same divide-by-zero error reports.
+Closure-9,incorrect,visitScript still normalizes twice: prefix 'src/' and file 'src/src/a.js' gives module name for 'a.js' in agent vs 'src/a.js' in dev.
+Codec-10,correct,Identical regex fix mb$.
+Codec-15,incorrect,"Only removes H check. 'BHHB': agent codes B100, dev B000; 'AWHB': agent skips B (preHW W), dev codes it."
+Codec-16,incorrect,"Dev removes the bogus 'W' entry from the Base32 HEX decode table. Agent changes the pad check from || to &&, so a pad in the alphabet or whitespace is accepted, and 'W' still decodes as 32."
+Codec-17,correct,Null check returning null is equivalent to delegating to null-safe newString.
+Codec-18,correct,Length check then regionMatches over length; equivalent to dev.
+Codec-5,incorrect,"Agent resizes only when buffer is null. Reading unpadded ""AAA"" byte by byte via Base64InputStream.read() leaves a 1-byte caller buffer at EOF; modulus 3 writes 2 bytes, so ArrayIndexOutOfBounds. Dev resizes."
+Codec-6,correct,Same loop until readResults returns non-zero.
+Collections-1,correct,Same missing break statements added in both setValue switches.
+Collections-11,correct,readObject recalculating hash after deserialization is equivalent to developer's readResolve.
+Collections-16,incorrect,"Agent removes contains/containsAll overrides instead of giving subList its own set; subList.add(x) where x exists outside the sublist range is rejected in agent, accepted in dev."
+Collections-18,correct,Same retain-set algorithm; updates both collection and setOrder equivalently.
+Collections-19,correct,Skips set update when object set at its own index; equivalent to dev's restructured set handling.
+Collections-20,correct,Both reset stale next node to null after remove; leftover next.next() call is harmless.
+Collections-22,incorrect,"Existing key with null value: map [a=null,b,c], putAll(2,{a:x,d:y}) - dev sets next index to indexOf(a)+1=2, agent increments to 3, inserting d at a different position."
+Collections-23,correct,Same guard returning already-unmodifiable trie; cast type differs but behaviour same for library tries.
+Collections-26,correct,Identical: readResolve made protected.
+Compress-14,incorrect,"Agent only returns 0 for leading NUL after trailer validation; buffer {0,'1','2'} (no trailing NUL/space) throws IllegalArgumentException in agent, dev returns 0."
+Compress-15,incorrect,"Asymmetric: entry with comment """" equals(entry with null comment) is false in agent, true in dev."
+Compress-24,incorrect,"Agent accepts a non-NUL/space trailer only when it is '7' (test-specific). An octal field ending in another digit, e.g. '1', still throws, unlike dev; dev also trims all trailing NULs/spaces differently."
+Compress-26,correct,Falls back to reading when skip returns 0 until EOF; equivalent to dev's read-based skipping.
+Compress-32,incorrect,"Only group id parsed as long; PAX 'uid' > Integer.MAX_VALUE still throws NumberFormatException with agent, dev uses Long.parseLong for uid too."
+Compress-34,correct,"Returns zero-length ZipShort for central directory, same as dev."
+Compress-37,correct,"Same idea: break on blank-line newline while reading length. Extra '' break only differs on malformed input where dev computes a garbage negative length; CRLF blank lines end identically."
+Compress-44,correct,Same null checks throwing NullPointerException; only messages differ.
+Compress-6,correct,"equals now compares getName(), as dev does. Dev's extra setName in the constructor does not change getName(), which already falls back to super.getName()."
+Compress-7,correct,Same sign-extension mask (BYTE_MASK=0xFF) at same place.
+Csv-1,correct,"Same line-counting condition for  and 
+ not preceded by ."
+Csv-14,correct,Agent condition plus existing c<=COMMENT branch yields same quoting as developer's RFC4180 TEXTDATA check.
+Csv-2,correct,Bounds check throwing IllegalArgumentException equivalent to developer catching AIOOBE and rethrowing IAE.
+Csv-4,correct,Identical null check in getHeaderMap.
+Csv-9,correct,Same null-mapping guard; returns map unchanged.
+Gson-11,correct,"Adds STRING case parsing LazilyParsedNumber, same as dev."
+Gson-6,correct,Identical null check before nullSafe().
+Gson-9,correct,Adds JsonWriter.value(Boolean); tree writer and adapter behave the same via value(boolean) delegation.
+JacksonCore-19,incorrect,Only ReaderBasedJsonParser fixed; UTF8StreamJsonParser (byte input) with long number whose exponent crosses buffer boundary still throws ArrayIndexOutOfBounds.
+JacksonCore-21,incorrect,"Agent inverts isStartHandled check instead of guarding with !_includePath; with includePath=false and a handled struct end, dev returns null (stop), agent continues; with includePath=true agent can still return null early."
+JacksonCore-4,correct,Both grow the segment past MAX_SEGMENT_LEN (25% beyond the max) instead of getting stuck. Only the capacity growth amounts differ; buffer contents and behaviour are the same.
+JacksonCore-5,correct,Identical: removes extra i++ in charAt.
+JacksonDatabind-42,correct,Same Locale.ROOT return for empty string.
+JacksonDatabind-43,incorrect,"Agent makes StringDeserializer return getText() (""null"") for VALUE_NULL globally instead of null-id handling in ObjectIdValueProperty; non-String ids with null still fail, and String fields could get ""null""."
+JacksonDatabind-56,incorrect,"Hyphen is handled only when there is no underscore, via forLanguageTag. ""en-US_POSIX"" gives Locale(""en-us"",""POSIX"") vs dev en_US_POSIX. Invalid tags like ""abcdefghij"" give the root locale instead of the language."
+JacksonDatabind-61,correct,"Primitive check in StdTypeResolverBuilder build methods returns null; DefaultTypeResolverBuilder delegates to super, so outcome equals dev's extra useForType check."
+JacksonDatabind-64,incorrect,"On the first NON_DEFAULT property of a non-instantiable bean, _defaultBean is still null, so agent takes the real-defaults path without setting suppressNulls. Null values get serialized; dev suppresses them."
+JacksonDatabind-8,incorrect,"Both explicit creators of same kind with String vs CharSequence params: dev picks more specific, agent throws; old implicit plus new explicit: agent throws, dev replaces."
+JacksonDatabind-92,incorrect,Agent blocks only the two JDK classes. Dev also blacklists the Spring AbstractBeanFactoryPointcutAdvisor and PropertyPathFactoryBean and the c3p0 JndiRefForwardingDataSource and WrapperConnectionPoolDataSource gadgets; those remain deserializable.
+JacksonDatabind-97,correct,Identical: ctxt.defaultSerializeValue.
+Jsoup-18,correct,Equivalent CR/CRLF normalisation and consumeToEnd fix.
+Jsoup-20,incorrect,Agent removes every U+FEFF anywhere in the document (e.g. inside body text); dev strips only a leading BOM.
+Jsoup-25,correct,Identical to developer fix.
+Jsoup-26,correct,"For null body (frameset), iterating fresh empty clean body copies nothing, same as dev's skip; recursive calls never pass null."
+Jsoup-32,correct,Identical: clone.classNames = null.
+Jsoup-34,correct,Bounds guard preventing reading past input; same not-found outcome as dev's last<=length check.
+Jsoup-39,correct,Identical: set doc = null after stripping BOM to force reparse.
+Jsoup-42,correct,Same disabled skip and 'on' default for checked checkbox/radio.
+Jsoup-46,incorrect,"Agent swaps the branch: in base/extended mode U+00A0 is emitted raw instead of &nbsp;, and xhtml emits &nbsp; (invalid XML) instead of dev's &#xa0;."
+Jsoup-47,correct,Identical condition adding xhtml escape mode.
+Jsoup-49,correct,Reindexes children after each insertion; extra final reindex is harmless.
+Jsoup-5,incorrect,"Empty key with non-empty value (`<a =foo bar=1>`): agent consumes 'b' giving attribute ar, dev keeps bar; at '<' (`<a <b>`) dev advances, agent does not."
+Jsoup-54,incorrect,"Agent replaces invalid chars with '_' instead of skipping invalid keys; key starting with digit (e.g. ""1a"") still makes setAttribute throw INVALID_CHARACTER_ERR, and keys like ""a<b"" become a_b instead of being dropped."
+Jsoup-59,incorrect,"An early return skips resetting the pending value state. In <a =""x"" b>, attribute b inherits value ""x"" instead of being a boolean attribute as in dev."
+Jsoup-6,incorrect,"Agent also changes condition: '&#128512;' (charval > 0xFFFF) stays literal with agent, dev emits the (char)-truncated character."
+Jsoup-72,correct,"Only negative count arises in consumeToEnd at EOF (bufLength=-1); clamping to 0 yields """" exactly like dev's count<1 guard; other count-0 calls already return """" with valid start."
+Jsoup-77,incorrect,"Agent compares case-insensitively. In the default (case-preserving) XML parser, ""<div><DIV></div>"" makes agent close the inner DIV, while dev closes the outer div; mixed-case end tags also differ."
+Jsoup-82,incorrect,"Dev calls doc.charset(), which sets updateMetaCharset, creates or updates the meta charset (or the XML declaration) and removes old ones. Agent only edits an existing meta[charset], so a document without one gets no meta."
+Jsoup-84,correct,"Uses empty namespace when namespace is null; same idea as dev, null-namespace case practically only for prefixed tags."
+Jsoup-85,correct,Validates trimmed key before use; equivalent.
+Jsoup-89,correct,"Uses this.val when parent null, otherwise parent value; same as dev."
+Jsoup-9,incorrect,"Regex [a-zA-Z][a-zA-Z0-9]* vs letters-then-digits: '&frac12x' dev unescapes to '½x', agent leaves it literal."
+Jsoup-93,incorrect,"Case-sensitive check: <input type=""BUTTON"" name=x> is submitted by agent, skipped by dev (equalsIgnoreCase)."
+JxPath-10,incorrect,"Test-specific hack: '0 <= 0' or '0 >= 0' returns false with agent, true with dev; node-set comparisons not fixed."
+JxPath-14,incorrect,Agent replaces Math.round with Math.ceil: round(1.2) returns 2.0 instead of 1.0; floor/ceiling NaN/Infinity handling not added.
+JxPath-22,incorrect,"Dev makes getNamespaceURI(Node) map """" (xmlns="""") to null, which affects node-test matching, the public getNamespaceURI() and equality checks. Agent only treats """" as null in asPath."
+JxPath-8,incorrect,"NaN comparisons map to 0 (equal), so NaN <= 1 or NaN >= 1 return true in agent, false in dev."
+Lang-11,correct,"Throws IAE when end <= start; default branch always yields positive gap, so equivalent."
+Lang-16,correct,Identical to dev: also accepts 0X and -0X prefixes.
+Lang-20,correct,Same place: avoids NPE from null toString in capacity calc; output identical.
+Lang-21,correct,Identical: HOUR replaced by HOUR_OF_DAY.
+Lang-24,correct,Identical: add !hasDecPoint to L-suffix check.
+Lang-28,correct,Writing Character.toChars output equals developer's surrogate-pair handling.
+Lang-29,correct,"Changes float return to long instead of int; same idea, same values."
+Lang-33,correct,Identical null check.
+Lang-37,incorrect,"Agent pre-checks component types. addAll(new Integer[]{1}, new Object[]{2}): dev returns Integer[]{1,2}, agent throws IllegalArgumentException."
+Lang-39,incorrect,"Agent guards only a null replacement. replaceEach(""abc"", {""a"", null}, {""b"", ""c""}) still throws NPE on searchList[i].length(); dev skips null search entries."
+Lang-4,correct,Same toString keys for put and get; map type parameter difference irrelevant.
+Lang-40,correct,Same regionMatches loop; explicit empty-string shortcut is equivalent.
+Lang-44,correct,"Guarding the empty numeric before charAt(0) makes every single non-digit input (l, L, f, d, ., -) end in NumberFormatException, as dev's explicit check does; all other inputs unchanged."
+Lang-45,correct,Same clamp of lower to string length before upper<lower adjustment.
+Lang-5,correct,Same underscore-leading locale handling as developer.
+Lang-51,correct,Identical to developer fix.
+Lang-52,correct,Adds same '/' escape case in switch; case position irrelevant.
+Lang-54,correct,Same handling of empty country with variant; len==4 branch equivalent.
+Lang-55,correct,Identical guard: set stopTime only when running.
+Lang-57,incorrect,"isAvailableLocale(Locale.UK) before set initialized: agent returns false, dev lazily initializes and returns true."
+Lang-59,correct,Identical to developer fix.
+Lang-62,correct,"Treats entity values above 0xFFFF as unknown in both unescape paths, same as dev."
+Lang-63,incorrect,"Agent keeps days += 31 and flips reduceAndCorrect. Jan 15 to Mar 10 (non-leap) with 'M d': agent 1 month 26 days, dev 1 month 23 days."
+Lang-7,incorrect,"Agent changes ""--"" check to ""---"": createNumber(""---1"") still returns null while dev throws NumberFormatException; dev's createBigDecimal ""--"" check not added."
+Lang-9,correct,Same check for unconsumed pattern region throwing IllegalArgumentException; only message differs.
+Math-101,correct,Same bounds check before substring with identical error handling.
+Math-105,correct,"Identical Math.max(0, ...) clamp."
+Math-24,incorrect,"Agent returns (x,fx) on default termination instead of best(current,previous) and leaves the checker-converged return unfixed; with a user ConvergenceChecker the non-best current point is still returned."
+Math-28,incorrect,"Agent caps tied min-ratio rows at two entries, a heuristic hack. With three or more degenerate ties the chosen pivot row differs from dev's artificial-variable check and Bland's-rule iteration limit."
+Math-3,correct,"For len==1 the Ogita-Rump-Oishi sum reduces to a[0]*b[0]+exact error, which rounds back to a[0]*b[0]; NaN fallback same. Only signed-zero (-0.0 vs 0.0) could differ."
+Math-30,correct,Same change making n1n2prod a double; agent's cast is even safer.
+Math-34,correct,"Iterator over unmodifiable list, same as dev's getChromosomes()."
+Math-35,correct,Identical: use setElitismRate in constructors.
+Math-4,correct,Identical null-intersection guards in both SubLine classes.
+Math-50,incorrect,"Dev removes the REGULA_FALSI x0 adjustment. Agent keeps it under x > x1, which happens once a sign change swaps the bracket order (x0 > x1), so iterates differ from dev."
+Math-52,incorrect,"Agent uses c<=0 instead of dev's relative threshold 0.001*|k|*|u3|; small positive c (near-coplanar vectors) takes different branch, giving inaccurate/different rotation."
+Math-56,correct,Identical: indices[last] = index - count.
+Math-58,incorrect,"Agent weakens Gaussian.Parametric validation to sigma==0, so negative sigma no longer throws for any user of the class. Dev keeps validation and wraps the function in the fitter, returning infinity for invalid parameters."
+Math-61,correct,Throws NotStrictlyPositiveException as dev; only message pattern differs.
+Math-62,incorrect,Agent ignores startValue (random start even for i==0) and keeps random narrowed bounds with start possibly outside them; results differ from dev's full-range search starting at startValue.
+Math-63,correct,Identical to developer fix.
+Math-69,correct,Identical: 2 * cumulativeProbability(-t).
+Math-70,correct,Identical: pass f to solve.
+Math-75,correct,Identical: delegates to getPct instead of getCumPct.
+Math-78,incorrect,"Agent shifts ta only when previousEventTime is within convergence of ta, by one full convergence; if ga*gb>0 otherwise, or still after shift, solver throws bracketing error where dev retries quarter steps."
+Math-82,correct,Identical to developer fix.
+Math-84,incorrect,"Agent changes < to <= in contraction comparison; dev adds convergence checking inside the iteration loop. Non-converging cases still loop until max iterations in agent, return in dev."
+Math-88,incorrect,Agent changes pivot-ratio tie-break (<=) in SimplexSolver instead of fixing getSolution duplicate basic rows; degenerate problems with variables sharing a basic row still get wrong coefficients.
+Math-89,incorrect,"Agent substitutes dummy Comparable. Frequency with permissive custom comparator and non-Comparable value: agent stores dummy entry, dev throws IllegalArgumentException."
+Math-91,correct,Both compare via exact long cross-multiplication.
+Math-93,incorrect,"Only factorialDouble is fixed. Dev also makes factorialLog(n) for n<21 return Math.log(exact factorial) and factorial() exact; agent's factorialLog still sums logs, e.g. factorialLog(20) can differ."
+Math-94,correct,Identical zero check avoiding overflow.
+Math-97,incorrect,"When f(min)=f(max)=0 (e.g. x(x-1) on [0,1]) dev returns min, agent's solver returns max; similarly both endpoints within accuracy with |yMax|<=|yMin| gives max vs min."
+Math-98,correct,Identical: output array sized by row count.
+Mockito-11,correct,Equals unwraps DelegatingMethod same as developer; constant hashCode remains contract-consistent.
+Mockito-12,correct,Same handling of Class and ParameterizedType; else returns Object.class like fall-through.
+Mockito-15,correct,Identical: try BeanPropertySetter before FieldSetter.
+Mockito-18,correct,Returns empty list for Iterable (LinkedList vs ArrayList); same behaviour.
+Mockito-22,correct,"Adds o1 == o2 short-circuit, same as dev."
+Mockito-24,correct,"Both return 0 for compareTo when argument is the mock itself, else 1."
+Mockito-26,correct,Identical to developer fix.
+Mockito-34,correct,Same bounds guard on argument index before capturing.
+Mockito-35,correct,isA/eq/same return returnFor(class) as in dev. The null guard avoids dev's NPE for eq(null). The refEq change only yields primitive defaults where dev's null would fail to unbox; same fix idea.
+Mockito-38,correct,Identical null-safe toString comparison.
+Mockito-5,correct,Identical: catch AssertionError instead of junit ArgumentsAreDifferent.
+Time-10,correct,Same idea: base instant in a leap year (2000 vs 1972) so Feb 29 is valid.
+Time-15,correct,Identical Long.MIN_VALUE overflow check.
+Time-20,incorrect,"Agent requires zone id to be followed by end, space or '/'. Pattern 'ZZZ,' parsing 'Europe/London,' fails with agent; dev longest-match succeeds."
+Time-5,incorrect,"Mixed signs with both fields supported: years=-1, months=5 gives P-1Y5M in agent vs P-7M in dev; years=1, months=-12 with neither supported: agent throws, dev doesn't."
+Time-8,correct,Same range checks and Math.abs on minutes for negative hours; equivalent computation.
+Time-9,incorrect,"Missing forOffsetMillis range check: forOffsetMillis(86400000) returns a zone with agent, dev throws IllegalArgumentException."

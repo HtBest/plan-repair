@@ -1,0 +1,21 @@
+bug,prompt_version,verdict,failure_cause,previous_spec_verdict,correct_by_exception
+Chart-5,v3,correct,-,incorrect,False
+Cli-22,v3,incorrect,spec-missed,incorrect,False
+Cli-30,v3,correct,-,correct,False
+Closure-103,v3,incorrect,spec-missed,incorrect,False
+Closure-172,v3+2 rules,incorrect,no-plausible-patch,incorrect,False
+Codec-5,v3,correct,-,incorrect,False
+Collections-12,v3,incorrect,underspecified,incorrect,False
+Compress-13,v3+2 rules,incorrect,underspecified,incorrect,False
+Compress-47,v3+2 rules,incorrect,spec-missed,incorrect,False
+Csv-3,v3+2 rules,incorrect,underspecified,incorrect,False
+Csv-6,v3,correct,-,incorrect,True
+Gson-1,v3+2 rules,correct,-,incorrect,True
+JacksonCore-14,v3+2 rules,incorrect,spec-missed,incorrect,False
+JacksonDatabind-78,v3+2 rules,incorrect,underspecified,incorrect,False
+JxPath-10,v3+2 rules,correct,-,incorrect,False
+Lang-63,v3,incorrect,underspecified,incorrect,False
+Mockito-1,v3,incorrect,underspecified,incorrect,False
+Mockito-9,v3+2 rules,correct,-,incorrect,False
+Time-5,v3+2 rules,incorrect,underspecified,incorrect,False
+Time-7,v3+2 rules,incorrect,repair,incorrect,False

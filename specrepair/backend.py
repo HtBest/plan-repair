@@ -8,7 +8,9 @@ section) for the configurations that add context to a backend:
 - informal_plan_deps: the dependency context only; the backend appends it to
   its own informal plan;
 - generated_specs:    Step 3 candidate specs (first round, unfiltered) + dependency context;
-- filtered_specs:     Step 4 filtered specs (after all its rounds) + dependency context.
+- filtered_specs:     Step 4 filtered specs (after all its rounds) + dependency context;
+- diagnosed_specs:    the diagnosis-first specification section (specrepair.diagnose,
+  `--diagnosed DIR` with <bug>/spec.md) + dependency context.
 
 The structure holds method identities (signature, file, lines, declaration),
 the spec of each method, the dependency context (selected methods, their
@@ -22,9 +24,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 
-from .backend_inputs import FILTERED_SPECS, GENERATED_SPECS, INFORMAL_PLAN_DEPS, SCHEMA
+from .backend_inputs import DIAGNOSED_SPECS, FILTERED_SPECS, GENERATED_SPECS, INFORMAL_PLAN_DEPS, SCHEMA
 from .generate import dump
 from .spec import clauses, load
 from .tools import save
@@ -55,6 +58,20 @@ STATUS_NOTE = """Under each specification, "Test run" says how each clause fared
 the tests were run: violated by the failing test (it describes behaviour the failing test needs), held on the tests that
 reached it, or not checked by any test (unverified: rely on it less). "unconfirmed" marks a clause the evidence review
 could not establish but that held wherever the tests ran it.
+"""
+DIAGNOSED_HEADER = """## Specifications of Related Methods
+
+Specifications derived by analysing the project's code, documentation, tests and test resources against the failing
+test. "What the evidence shows" lists the facts and inconsistencies that bear on the failure; "Intended behaviour" is
+the interpretation the evidence supports best; the code locations, class-level properties and method specifications
+state that behaviour. They are evidence-based context, not proven correct; the repair is still validated by the tests.
+- requires: what callers must ensure at method entry.
+- condition / ensures: what must hold after a normal return (`ret` is the return value).
+- signals: the exception the method must throw when `when` holds at entry.
+- invariant (class level): what must hold for every object of the class.
+- checkable: false marks a condition written in natural language.
+Under each specification, "Test run" says whether the failing test violates a clause on the current program, by analysis.
+
 """
 
 
@@ -152,11 +169,16 @@ def with_clauses(specs: list[dict]) -> list[dict]:
 
 
 def build(context: dict, specs: list[dict], config: str, fallback_reason: str | None = None, sources: dict | None = None,
-          statuses: dict | None = None) -> dict:
+          statuses: dict | None = None, diagnosed: str | None = None) -> dict:
     deps = dependency_context(context)
     dependencies = render_dependencies(deps)
     if config == INFORMAL_PLAN_DEPS:
         section, used = dependencies, []
+    elif config == DIAGNOSED_SPECS:
+        used = []
+        if not (diagnosed or "").strip() and not fallback_reason:
+            fallback_reason = "no diagnosed specification section"
+        section = "" if fallback_reason else DIAGNOSED_HEADER + diagnosed.strip() + "\n\n" + dependencies
     else:
         used = with_clauses(specs)
         if not used and not fallback_reason:
@@ -169,12 +191,15 @@ def build(context: dict, specs: list[dict], config: str, fallback_reason: str | 
     return {"schema": SCHEMA, "bug_id": context["bug_id"], "config": config,
             "fallback": bool(fallback_reason) and config != INFORMAL_PLAN_DEPS, "fallback_reason": fallback_reason if config != INFORMAL_PLAN_DEPS else None,
             "prompt_section": section, "methods": methods, "dependency_context": deps, "sources": sources or {},
-            "stats": {"prompt_chars": len(section), "methods_with_spec": len(used), "clauses": sum(len(clauses(s)) for s in used),
+            "stats": {"prompt_chars": len(section),
+                      "methods_with_spec": len(re.findall(r"^### .*\(", diagnosed or "", re.M)) if config == DIAGNOSED_SPECS else len(used),
+                      "clauses": len(re.findall(r"^\s*- (expr|exception):", diagnosed or "", re.M)) if config == DIAGNOSED_SPECS
+                      else sum(len(clauses(s)) for s in used),
                       "selected_methods": len(deps["methods"]), "relations": len(deps["relationships"])},
             "note": "Prompt context only: specs are not executed and are not proven correct."}
 
 
-def prepare(bug: str, steps12: Path, step3: Path, step4: Path, output: Path) -> dict:
+def prepare(bug: str, steps12: Path, step3: Path, step4: Path, output: Path, diagnosed_dir: Path | None = None) -> dict:
     context_path = steps12 / bug / "context.json"
     context = json.loads(context_path.read_text())
     generated_path, filtered_path = step3 / bug / "specs.yaml", step4 / bug / "filtered-specs.yaml"
@@ -191,10 +216,18 @@ def prepare(bug: str, steps12: Path, step3: Path, step4: Path, output: Path) -> 
     if step4_summary and step4_summary.get("fallback"):
         reasons[FILTERED_SPECS] = "no clause survived Step 4 filtering"
     sources = {"context": str(context_path), "generated_specs": str(generated_path), "filtered_specs": str(filtered_path)}
+    configs, diagnosed = CONFIGS, None
+    if diagnosed_dir is not None:
+        diagnosed_path = diagnosed_dir / bug / "spec.md"
+        diagnosed = diagnosed_path.read_text(encoding="utf-8") if diagnosed_path.exists() else ""
+        reasons[DIAGNOSED_SPECS] = None if diagnosed_path.exists() else "no diagnosis output"
+        sources["diagnosed_specs"] = str(diagnosed_path)
+        configs = CONFIGS + (DIAGNOSED_SPECS,)
     result = {"bug_id": bug}
-    for config in CONFIGS:
+    for config in configs:
         specs = generated if config == GENERATED_SPECS else filtered if config == FILTERED_SPECS else []
-        data = build(context, specs, config, reasons.get(config), sources, statuses if config == FILTERED_SPECS else None)
+        data = build(context, specs, config, reasons.get(config), sources, statuses if config == FILTERED_SPECS else None,
+                     diagnosed if config == DIAGNOSED_SPECS else None)
         save(output / bug / (config + ".json"), data)
         (output / bug / (config + ".md")).write_text(data["prompt_section"] or "(fallback: " + str(data["fallback_reason"]) + ")\n")
         result[config] = {"fallback": data["fallback"], **data["stats"]}
@@ -209,10 +242,11 @@ def main(argv=None):
     parser.add_argument("step4", type=Path, help="directory with <bug>/filtered-specs.yaml")
     parser.add_argument("bugs", nargs="+")
     parser.add_argument("--output", type=Path, required=True, help="set SPECREPAIR_BACKEND_INPUTS to this directory for the backends")
+    parser.add_argument("--diagnosed", type=Path, help="directory with <bug>/spec.md from specrepair.diagnose (adds diagnosed_specs)")
     args = parser.parse_args(argv)
     for bug in args.bugs:
         try:
-            result = prepare(bug, args.steps12, args.step3, args.step4, args.output)
+            result = prepare(bug, args.steps12, args.step3, args.step4, args.output, args.diagnosed)
         except Exception as exc:
             result = {"bug_id": bug, "status": "FAILED", "error": str(exc)[:1000]}
         print(json.dumps(result), flush=True)

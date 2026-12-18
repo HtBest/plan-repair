@@ -39,7 +39,7 @@ from typing import Any
 from .check import RUNTIME_LOG, Javac, Unit, _fragment, _rename, code, ghost, java_text
 from .source import walk
 from .spec import EXIT_FIELDS, checkable, clauses, from_test, text_of
-from .tools import WORK, run
+from .tools import JAVAC_ENCODING, WORK, run
 
 TIMEOUT = int(os.environ.get("SPECREPAIR_RUNTIME_TIMEOUT", "1200"))
 MAX_TEST_CLASSES = int(os.environ.get("SPECREPAIR_RUNTIME_TEST_CLASSES", "15"))
@@ -136,10 +136,70 @@ public final class Runner {
 }
 """
 
+# JUnit 5/6 (Jupiter, and JUnit 4 through Vintage when present): the same Log protocol through the JUnit Platform launcher.
+RUNNER5_SOURCE = """package org.specrepair.rt;
+
+import org.junit.platform.engine.TestExecutionResult;
+import org.junit.platform.engine.TestSource;
+import org.junit.platform.engine.discovery.DiscoverySelectors;
+import org.junit.platform.engine.support.descriptor.MethodSource;
+import org.junit.platform.launcher.Launcher;
+import org.junit.platform.launcher.TestExecutionListener;
+import org.junit.platform.launcher.TestIdentifier;
+import org.junit.platform.launcher.core.LauncherDiscoveryRequestBuilder;
+import org.junit.platform.launcher.core.LauncherFactory;
+
+/** Runs whole test classes on the JUnit Platform, telling Log which test is running and how it ended. */
+public final class Runner5 {
+    public static void main(String[] classes) {
+        Launcher launcher = LauncherFactory.create();
+        TestExecutionListener listener = new TestExecutionListener() {
+            public void executionStarted(TestIdentifier id) { if (id.isTest()) Log.test(name(id)); }
+            public void executionFinished(TestIdentifier id, TestExecutionResult r) {
+                if (id.isTest()) { Log.result(name(id), r.getStatus() == TestExecutionResult.Status.SUCCESSFUL ? "pass" : "fail"); Log.test(""); }
+            }
+        };
+        for (String c : classes) {
+            try { launcher.execute(LauncherDiscoveryRequestBuilder.request().selectors(DiscoverySelectors.selectClass(c)).build(), listener); }
+            catch (Throwable t) { Log.result(c + " " + String.valueOf(t).replace('\\t', ' ').replace('\\n', ' '), "error"); }
+        }
+        Log.close();
+        System.exit(0);
+    }
+
+    /** Class::method; parameterized and repeated invocations share their method's name. */
+    static String name(TestIdentifier id) {
+        TestSource s = id.getSource().orElse(null);
+        if (s instanceof MethodSource) { MethodSource m = (MethodSource) s; return m.getClassName() + "::" + m.getMethodName(); }
+        return id.getDisplayName();
+    }
+}
+"""
+
 
 def junit_first(classpath: list[str]) -> list[str]:
     """The Defects4J JUnit 4.12 jar ahead of the project's own: some projects ship a JUnit too old for the runner."""
     return ([str(JUNIT)] if JUNIT.exists() else []) + [p for p in classpath if p != str(JUNIT)]
+
+
+def test_directory(co) -> Path:
+    """Where the tests run: the workspace, or (Maven, as surefire does) the module of the first test root."""
+    roots = getattr(co, "test_roots", None)
+    if roots and Path(roots[0]).parts[-3:] == ("src", "test", "java"):
+        return Path(roots[0]).parents[2]
+    return co.workspace
+
+
+def platform(classpath: list[str]) -> bool:
+    """Run the tests on the JUnit Platform (the classpath has its launcher: see defects4j.platform_jars)."""
+    return any(os.path.basename(p).startswith("junit-platform-launcher-") for p in classpath)
+
+
+def runner_command(co, build_classes: Path) -> tuple[list[str], str]:
+    """(classpath, main class) for running test classes with Log; JUnit 4's JUnitCore unless the Platform is there."""
+    if platform(co.classpath):
+        return [str(build_classes)] + list(co.classpath), "org.specrepair.rt.Runner5"
+    return [str(build_classes)] + junit_first(co.classpath), "org.specrepair.rt.Runner"
 
 
 # --- instrumentation -----------------------------------------------------------------------
@@ -344,7 +404,7 @@ class Build:
             paths.append(str(path))
         output.mkdir(parents=True, exist_ok=True)
         classpath = [str(self.classes)] + junit_first(self.javac.classpath)
-        proc = run([self.javac.javac, "-J-Duser.language=en", "-encoding", "ISO-8859-1", "-proc:none", "-nowarn", "-implicit:none",
+        proc = run([self.javac.javac, "-J-Duser.language=en", "-encoding", JAVAC_ENCODING, "-proc:none", "-nowarn", "-implicit:none",
                     "-d", str(output), "-cp", os.pathsep.join(classpath)] + paths, cwd=directory, timeout=300)
         (directory / "javac-output.txt").write_text(proc.stdout + proc.stderr)
         return "" if proc.returncode == 0 else (proc.stderr or proc.stdout)[-2000:]
@@ -487,7 +547,8 @@ def ensure_tests(co) -> str:
     """Compile the tests if a failing test's class file is missing (`defects4j compile` leaves some projects, e.g.
     Mockito, without them); returns what was done, or ""."""
     from .defects4j import d4j
-    missing = [t for t in co.triggers if not (Path(co.test_classes) / (t.split("::")[0].replace(".", "/") + ".class")).exists()]
+    missing = [t for t in co.triggers if not any((Path(d) / (t.split("::")[0].replace(".", "/") + ".class")).exists()
+                                                 for d in getattr(co, "test_class_dirs", None) or [co.test_classes])]
     if not missing:
         return ""
     proc = d4j(["test", "-t", missing[0]], co.workspace)
@@ -496,7 +557,10 @@ def ensure_tests(co) -> str:
 
 def runtime_classes(build: Build) -> str:
     """Compile Log and Runner into the build; the error text or ""."""
-    return build.compile({"Log.java": LOG_SOURCE, "Runner.java": RUNNER_SOURCE}, build.classes)
+    sources = {"Log.java": LOG_SOURCE, "Runner.java": RUNNER_SOURCE}
+    if platform(build.javac.classpath):
+        sources["Runner5.java"] = RUNNER5_SOURCE
+    return build.compile(sources, build.classes)
 
 
 def read_log(path: Path) -> tuple[dict[str, str], list[tuple[str, int, int, int, int, int]]]:
@@ -574,14 +638,14 @@ def check_runtime(javac: Javac, specs: list[dict], ready: list[set[str]], work: 
     prepared = ensure_tests(co)
     if prepared:
         summary["prepared"] = prepared
-    classes = test_classes(javac, specs, co.triggers, str(co.test_root), covering)
+    classes = test_classes(javac, specs, co.triggers, co.test_prefixes, covering)
     log = work / "outcomes.tsv"
-    classpath = [str(build.classes)] + junit_first(co.classpath)
+    classpath, main = runner_command(co, build.classes)
     argv = [co.java, "-Dspecrepair.log=" + str(log), "-Dspecrepair.clauses=" + str(len(numbers)), "-cp", os.pathsep.join(classpath),
-            "org.specrepair.rt.Runner"] + classes
+            main] + classes
     summary.update(test_classes=classes)
     try:
-        proc = run(argv, cwd=co.workspace, timeout=TIMEOUT)
+        proc = run(argv, cwd=test_directory(co), timeout=TIMEOUT)
         (work / "runner-output.txt").write_text(proc.stdout[-200000:] + proc.stderr[-200000:])
         summary["status"] = "ran"
     except subprocess.TimeoutExpired:
@@ -643,16 +707,16 @@ def spectrum(javac: Javac, signatures: list[str], work: Path) -> tuple[dict[str,
         summary["prepared"] = prepared
     owners = [javac.index.methods[s].binary_owner.split("$")[0] for s in numbers]
     # Tests named after the methods' classes, then those that mention them, so the spectrum sees most of the tests that run them.
-    named = named_tests(javac.index, owners, co.triggers, str(co.test_root), limit=SPECTRUM_TEST_CLASSES)
-    classes = named_tests(javac.index, owners, co.triggers, str(co.test_root), named + mentioning(javac.index, owners, str(co.test_root)),
+    named = named_tests(javac.index, owners, co.triggers, co.test_prefixes, limit=SPECTRUM_TEST_CLASSES)
+    classes = named_tests(javac.index, owners, co.triggers, co.test_prefixes, named + mentioning(javac.index, owners, co.test_prefixes),
                           limit=SPECTRUM_TEST_CLASSES)
     log = work / "outcomes.tsv"
     total = max(numbers.values()) + 1
-    argv = [co.java, "-Dspecrepair.log=" + str(log), "-Dspecrepair.clauses=" + str(total), "-cp",
-            os.pathsep.join([str(build.classes)] + junit_first(co.classpath)), "org.specrepair.rt.Runner"] + classes
+    classpath, main = runner_command(co, build.classes)
+    argv = [co.java, "-Dspecrepair.log=" + str(log), "-Dspecrepair.clauses=" + str(total), "-cp", os.pathsep.join(classpath), main] + classes
     summary["test_classes"] = classes
     try:
-        proc = run(argv, cwd=co.workspace, timeout=TIMEOUT)
+        proc = run(argv, cwd=test_directory(co), timeout=TIMEOUT)
         (work / "runner-output.txt").write_text(proc.stdout[-200000:] + proc.stderr[-200000:])
         summary["status"] = "ran"
     except subprocess.TimeoutExpired:

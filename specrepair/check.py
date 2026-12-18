@@ -40,7 +40,7 @@ from typing import Any
 
 from .source import PARSER, TYPE_DECLARATIONS, SourceIndex, walk
 from .spec import EXIT_FIELDS, SUPPORTING_KINDS, _conjuncts, _conjuncts, _negate, _squash, _strip_parens, checkable, clauses, evidence_problems, java_expression, problems, text_of
-from .tools import run
+from .tools import JAVAC_ENCODING, run
 
 CHECKS = ("format", "syntax", "purity", "state", "logic", "tests", "context", "runtime")
 RUNTIME_LOG = "org.specrepair.rt.Log"     # see runtime.py
@@ -425,7 +425,7 @@ class Javac:
         source = directory / Path(file).name
         source.write_bytes(text.encode("latin-1", errors="replace"))
         # English messages: error lines are recognised by "error:".
-        proc = run([self.javac, "-J-Duser.language=en", "-J-Duser.country=US", "-encoding", "ISO-8859-1", "-proc:none", "-nowarn",
+        proc = run([self.javac, "-J-Duser.language=en", "-J-Duser.country=US", "-encoding", JAVAC_ENCODING, "-proc:none", "-nowarn",
                     "-implicit:none", "-Xmaxerrs", "100000", "-d", str(directory / "classes"), "-cp", os.pathsep.join(self.classpath), str(source)],
                    cwd=directory, timeout=JAVAC_TIMEOUT)
         errors = javac_errors(proc.stdout + "\n" + proc.stderr)

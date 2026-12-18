@@ -61,6 +61,39 @@ def extract_dict_from_response(response_content: str) -> dict[str, Any]:
     return {}
 
 
+# Top-level keys of a response that are never command arguments.
+RESPONSE_KEYS = {"command", "next_command", "thoughts", "thought", "reasoning", "text", "plan", "criticism", "speak",
+                 "observations", "hypothesis", "summary", "reflection"}
+# Keys never used to recognise a command from its arguments.
+_INFER_IGNORE = {"project_name", "bug_index", "thoughts", "thought", "reasoning"}
+
+
+def _command_interface() -> dict[str, Any]:
+    try:
+        with open("commands_interface.json") as cif:
+            interface = json.load(cif)
+        return interface if isinstance(interface, dict) else {}
+    except Exception:
+        return {}
+
+
+def _command_args(name: str) -> set[str]:
+    ref = _command_interface().get(name)
+    return set(ref) if isinstance(ref, (dict, list)) else set()
+
+
+def _infer_command_from_args(args: dict[str, Any]) -> str | None:
+    """Some models (e.g. GPT) emit only the arguments, with no command name:
+    {"project_name": ..., "bug_index": ..., "changes_dicts": [...]}. Infer the command when
+    the argument keys match exactly one command in commands_interface.json."""
+    keys = {k for k in args if k not in _INFER_IGNORE}
+    if not keys:
+        return None
+    matches = [name for name, ref in _command_interface().items()
+               if keys == {a for a in ref if a not in _INFER_IGNORE}]
+    return matches[0] if len(matches) == 1 else None
+
+
 def normalize_llm_response_dict(raw: dict[str, Any], log: bool = True) -> dict[str, Any]:
     """Coerce common alternate LLM JSON shapes into the RepairAgent schema.
 
@@ -79,7 +112,7 @@ def normalize_llm_response_dict(raw: dict[str, Any], log: bool = True) -> dict[s
                 data[key] = value
 
     extra_args: dict[str, Any] = {}
-    for key in ("params", "arguments"):
+    for key in ("params", "arguments", "parameters"):
         value = data.pop(key, None)
         if isinstance(value, dict):
             extra_args.update(value)
@@ -90,13 +123,18 @@ def normalize_llm_response_dict(raw: dict[str, Any], log: bool = True) -> dict[s
 
     cmd = data.get("command")
     if isinstance(cmd, str):
-        command = {"name": cmd, "args": dict(extra_args)}
+        # {"command": "read_range", "project_name": ..., ...}: arguments flat next to the command name
+        # (unknown keys are dropped later against commands_interface.json).
+        # A response key that is also an argument of this command (express_hypothesis's "hypothesis") is kept.
+        own = _command_args(cmd)
+        flat = {k: v for k, v in data.items() if k not in RESPONSE_KEYS or (k in own and k != "command")}
+        command = {"name": cmd, "args": {**flat, **extra_args}}
     elif isinstance(cmd, dict):
         name = cmd.get("name") or cmd.get("command")
         args = cmd.get("args")
         if not isinstance(args, dict):
             args = {}
-        for alt_key in ("params", "arguments"):
+        for alt_key in ("params", "arguments", "parameters"):
             alt = cmd.get(alt_key)
             if isinstance(alt, dict):
                 args = {**alt, **args}
@@ -106,7 +144,14 @@ def normalize_llm_response_dict(raw: dict[str, Any], log: bool = True) -> dict[s
         else:
             command = {"name": "missing_command", "args": args}
     else:
-        command = {"name": "missing_command", "args": dict(extra_args)}
+        # No command name: arguments only, at top level or under params/arguments/parameters.
+        candidate = {k: v for k, v in data.items() if k not in RESPONSE_KEYS or k == "hypothesis"}
+        candidate.update(extra_args)
+        inferred = _infer_command_from_args(candidate)
+        if inferred:
+            command = {"name": inferred, "args": candidate}
+        else:
+            command = {"name": "missing_command", "args": dict(extra_args)}
 
     if "args" not in command or not isinstance(command["args"], dict):
         command["args"] = {}

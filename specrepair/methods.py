@@ -37,7 +37,7 @@ from .harness import harness
 from .source import SourceIndex
 from .tools import java_analysis, save, tool_path
 
-TEST_FRAMEWORK = ("junit.", "org.junit.", "org.hamcrest.", "sun.", "java.", "jdk.", "org.apache.tools.ant.")
+TEST_FRAMEWORK = ("junit.", "org.junit.", "org.hamcrest.", "sun.", "java.", "jdk.", "org.apache.tools.ant.", "org.opentest4j.", "org.assertj.")
 ASSERTION_ERRORS = re.compile(r"(AssertionFailedError|AssertionError|ComparisonFailure|junit\.framework\.\w*Error)")
 
 
@@ -136,7 +136,7 @@ def neighbourhood(co: Checkout, index: SourceIndex, trigger: str, location: dict
         if owner:
             merged.setdefault(owner, []).append(location["line"])
         request["executed_lines"] = merged
-    production = {m.bytecode_signature for m in index.methods.values() if not m.file.startswith(str(co.test_root))}
+    production = {m.bytecode_signature for m in index.methods.values() if not m.file.startswith(co.test_prefixes)}
     try:
         graph = java_analysis(request, output / "analysis", co.java)
     except RuntimeError as exc:
@@ -349,7 +349,7 @@ def identify(co: Checkout, output: Path, limits: Limits | None = None) -> dict:
     """Run Step 1 for every trigger test; write `methods.json`."""
     limits = limits or Limits.from_env()
     index = SourceIndex(co.roots)
-    test_roots = [str(co.test_root)]
+    test_roots = list(co.test_prefixes)
     locations, graphs, executed, per_test, runtime = [], [], set(), [], []
     for number, trigger in enumerate(co.triggers):
         directory = output / ("test-" + str(number))

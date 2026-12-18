@@ -1,0 +1,794 @@
+bug,batch,outcome,verdict,reason
+Chart-1,b100,FIXED,correct,Identical null-check inversion.
+Chart-10,rest,FIXED,incorrect,"Agent escapes only double quotes; dev's htmlEscape also escapes &, <, >, ' etc. Tooltip 'a<b & c' yields different HTML."
+Chart-11,rest,FIXED,correct,Identical to developer fix: iterator2 uses p2.
+Chart-12,rest,FIXED,correct,"Registers the plot as dataset change listener in constructor, the essential part of dev's setDataset call."
+Chart-13,rest,FIXED,correct,"Identical Math.max clamp of range upper bound, argument order swapped."
+Chart-14,rest,FIXED,correct,Same null guards returning false in all four removeMarker methods.
+Chart-15,rest,STAGNATION,,
+Chart-16,rest,FIXED,correct,Identical to developer fix.
+Chart-17,rest,BUDGET_EXHAUSTED,,
+Chart-18,rest,STAGNATION,,
+Chart-19,rest,FIXED,correct,Identical null-argument checks in both index methods.
+Chart-2,b100,STAGNATION,,
+Chart-20,rest,FIXED,correct,Identical: pass outlinePaint/outlineStroke to super.
+Chart-21,rest,FIXED,correct,Same updateBounds recomputation; developer's extra else in add() is redundant after full recompute.
+Chart-22,b100,STAGNATION,,
+Chart-23,rest,STAGNATION,,
+Chart-24,rest,FIXED,correct,Identical: uses clamped v instead of value.
+Chart-25,rest,BUDGET_EXHAUSTED,,
+Chart-26,rest,STAGNATION,,
+Chart-3,rest,FIXED,correct,Identical to developer fix: reset minY/maxY in createCopy.
+Chart-4,rest,FIXED,correct,"Null renderer yields empty collection, so annotation loop skipped; equivalent to dev null guard."
+Chart-5,rest,FIXED,incorrect,"With autoSort and duplicates allowed, addOrUpdate of an existing x (e.g. series 1,2,3, add x=1) appends at the end, breaking sort order; dev inserts after the duplicates via add()."
+Chart-6,b100,STAGNATION,,
+Chart-7,rest,FIXED,correct,Identical to developer fix.
+Chart-8,rand20,FIXED,correct,Identical fix: pass zone instead of DEFAULT_TIME_ZONE.
+Chart-9,rest,FIXED,correct,Same emptyRange condition when startIndex > endIndex.
+Cli-10,b100,STAGNATION,,
+Cli-11,rest,STAGNATION,,
+Cli-17,rest,FIXED,correct,Identical: adds break after processing remaining token.
+Cli-18,rest,FIXED,incorrect,"Agent sends all 2-char tokens to hasOption/burstToken. Unknown '-a' without stopAtNonOption is added (dev drops it); with stopAtNonOption agent emits '--','a' instead of dev's '-a'."
+Cli-19,rest,STAGNATION,,
+Cli-20,rest,STAGNATION,,
+Cli-22,rest,STAGNATION,,
+Cli-23,rest,STAGNATION,,
+Cli-24,rest,FIXED,incorrect,"When nextLineTabStop > width (option column wider than total width), agent still throws IllegalStateException; developer clamps nextLineTabStop to width-1 and renders."
+Cli-26,rest,FIXED,correct,Same try/finally ensuring OptionBuilder.reset() runs.
+Cli-27,rest,FIXED,incorrect,"Agent stores getKey() but still compares with getOpt(); reselecting a long-only option (opt null) in a group throws AlreadySelectedException, dev does not."
+Cli-28,rest,FIXED,correct,Identical to developer fix (break -> continue).
+Cli-29,rest,FIXED,correct,"Same condition: strip only when both ends quoted, length>1, no inner quotes; extra null guard harmless."
+Cli-30,rest,FIXED,correct,"Same idea: throw on undefined option, skip default when group already has a selection; only message differs."
+Cli-31,rest,STAGNATION,,
+Cli-32,b100,FIXED,correct,"Removes the scanning loop; pos==text.length() unreachable due to earlier startPos+width>=length check, so returning startPos+width is equivalent."
+Cli-33,rest,STAGNATION,,
+Cli-34,rest,STAGNATION,,
+Cli-35,rand20,FIXED,correct,Same exact-match early return; containsKey equals keySet().contains.
+Cli-36,rest,STAGNATION,,
+Cli-37,rest,STAGNATION,,
+Cli-38,rest,FIXED,incorrect,"Token ""-=value"" gives empty optName; agent's substring(0,1) throws StringIndexOutOfBoundsException, dev checks length and returns false."
+Cli-39,rest,STAGNATION,,
+Cli-4,rest,FIXED,correct,Same singular/plural 'Missing required option(s): ' prefix prepended to message.
+Cli-5,b100,FIXED,correct,Same null guard returning null in stripLeadingHyphens.
+Cli-8,rest,FIXED,correct,Identical to developer fix.
+Cli-9,rest,FIXED,correct,Both produce comma-space separated list of missing options; equivalent output.
+Closure-1,rest,STAGNATION,,
+Closure-10,rest,STAGNATION,,
+Closure-100,rest,STAGNATION,,
+Closure-101,rest,BUDGET_EXHAUSTED,,
+Closure-102,rest,STAGNATION,,
+Closure-103,rest,STAGNATION,,
+Closure-104,rest,STAGNATION,,
+Closure-105,rest,FIXED,correct,Boolean hasAppended flag equivalent to developer's sb==null tracking; joins empty strings correctly.
+Closure-106,b100,STAGNATION,,
+Closure-107,b100,STAGNATION,,
+Closure-108,rest,BUDGET_EXHAUSTED,,
+Closure-109,rest,FIXED,incorrect,"Agent uses full parseTypeExpression, accepting e.g. 'this:!Foo', '?Foo', union types; dev only allows '?' or BasicTypeExpression, so these inputs parse differently/warn."
+Closure-11,rest,STAGNATION,,
+Closure-110,rest,STAGNATION,,
+Closure-111,rest,STAGNATION,,
+Closure-112,b100,STAGNATION,,
+Closure-113,rest,STAGNATION,,
+Closure-114,rest,STAGNATION,,
+Closure-115,b100,STAGNATION,,
+Closure-116,rest,STAGNATION,,
+Closure-117,rest,STAGNATION,,
+Closure-118,rest,STAGNATION,,
+Closure-119,rest,STAGNATION,,
+Closure-12,rest,STAGNATION,,
+Closure-120,rest,STAGNATION,,
+Closure-121,rest,STAGNATION,,
+Closure-122,rest,FIXED,incorrect,"Agent regex uses whitespace class (matches newlines) and no letter required after @: comment with slash-star, newline, then @type, or slash-star space @ space, warns under agent but not under developer pattern."
+Closure-123,rest,STAGNATION,,
+Closure-124,rest,FIXED,correct,Same while loop walking down GETPROP chain.
+Closure-125,rest,STAGNATION,,
+Closure-126,rest,FIXED,correct,"Disables minimizing exits inside finally block, same as dev removal; leftover local is harmless."
+Closure-127,rest,STAGNATION,,
+Closure-128,rest,FIXED,correct,Equivalent: allows single '0' while keeping empty-string rejection.
+Closure-129,rest,STAGNATION,,
+Closure-13,rest,STAGNATION,,
+Closure-130,rest,BUDGET_EXHAUSTED,,
+Closure-131,rest,STAGNATION,,
+Closure-132,rest,BUDGET_EXHAUSTED,,
+Closure-133,rest,STAGNATION,,
+Closure-134,rest,STAGNATION,,
+Closure-135,rest,STAGNATION,,
+Closure-136,rest,STAGNATION,,
+Closure-137,rest,STAGNATION,,
+Closure-138,rest,STAGNATION,,
+Closure-139,rest,STAGNATION,,
+Closure-14,rest,STAGNATION,,
+Closure-140,rest,BUDGET_EXHAUSTED,,
+Closure-141,rest,STAGNATION,,
+Closure-142,rest,STAGNATION,,
+Closure-143,rest,STAGNATION,,
+Closure-144,rest,STAGNATION,,
+Closure-145,rest,STAGNATION,,
+Closure-146,rest,STAGNATION,,
+Closure-147,rest,BUDGET_EXHAUSTED,,
+Closure-148,rest,STAGNATION,,
+Closure-149,rest,STAGNATION,,
+Closure-15,rest,STAGNATION,,
+Closure-150,rest,STAGNATION,,
+Closure-151,rest,STAGNATION,,
+Closure-152,rest,STAGNATION,,
+Closure-153,rest,STAGNATION,,
+Closure-154,rest,STAGNATION,,
+Closure-155,rest,STAGNATION,,
+Closure-156,rest,STAGNATION,,
+Closure-157,rest,STAGNATION,,
+Closure-158,b100,STAGNATION,,
+Closure-159,rest,STAGNATION,,
+Closure-16,b100,FIXED,correct,Recursively expanding alias chains at collection time yields the same fully-qualified type name as dev's lazy expansion via the already-rewritten alias definition.
+Closure-160,rest,STAGNATION,,
+Closure-162,rest,STAGNATION,,
+Closure-163,rest,BUDGET_EXHAUSTED,,
+Closure-164,rest,STAGNATION,,
+Closure-165,rest,STAGNATION,,
+Closure-166,rest,STAGNATION,,
+Closure-167,b100,STAGNATION,,
+Closure-168,rest,STAGNATION,,
+Closure-169,rest,STAGNATION,,
+Closure-17,rest,STAGNATION,,
+Closure-170,b100,STAGNATION,,
+Closure-171,rest,STAGNATION,,
+Closure-172,rest,STAGNATION,,
+Closure-173,rest,STAGNATION,,
+Closure-174,rest,STAGNATION,,
+Closure-175,rest,STAGNATION,,
+Closure-176,rest,STAGNATION,,
+Closure-18,rest,BUDGET_EXHAUSTED,,
+Closure-19,rest,FIXED,correct,Identical: add case Token.THIS with break.
+Closure-2,rest,FIXED,correct,Same null guard on implicitProto using empty set.
+Closure-20,b100,FIXED,correct,Same guard: single argument and immutable value.
+Closure-21,rest,STAGNATION,,
+Closure-22,rest,STAGNATION,,
+Closure-23,rest,STAGNATION,,
+Closure-24,rest,BUDGET_EXHAUSTED,,
+Closure-25,rest,STAGNATION,,
+Closure-26,rest,STAGNATION,,
+Closure-27,rest,FIXED,incorrect,"Weakens checks: tryFinally accepts any statement (e.g. EXPR_RESULT) instead of requiring BLOCK, and adds CATCH to mayBeStatement, so IR.block(catch) etc. now pass validation that dev still rejects."
+Closure-28,rest,BUDGET_EXHAUSTED,,
+Closure-29,rest,STAGNATION,,
+Closure-3,b100,STAGNATION,,
+Closure-30,rest,STAGNATION,,
+Closure-31,rest,STAGNATION,,
+Closure-32,rest,STAGNATION,,
+Closure-33,rest,STAGNATION,,
+Closure-35,rest,BUDGET_EXHAUSTED,,
+Closure-36,b100,STAGNATION,,
+Closure-37,rest,BUDGET_EXHAUSTED,,
+Closure-38,b100,FIXED,incorrect,x <= 0 also matches positive zero: x - 0 prints 'x- 0' with agent vs 'x-0' with dev; dev only adds space for negatives and -0.0.
+Closure-39,rest,STAGNATION,,
+Closure-4,rest,STAGNATION,,
+Closure-40,rest,STAGNATION,,
+Closure-41,rest,STAGNATION,,
+Closure-42,rest,STAGNATION,,
+Closure-43,rest,STAGNATION,,
+Closure-44,b100,BUDGET_EXHAUSTED,,
+Closure-45,rest,STAGNATION,,
+Closure-46,rest,FIXED,correct,Falls back to super union for records; added subtype/equivalence shortcuts match union builder collapsing.
+Closure-47,rest,STAGNATION,,
+Closure-48,rest,STAGNATION,,
+Closure-49,rest,STAGNATION,,
+Closure-5,rest,FIXED,correct,"Delprop routes to else branch returning false, equivalent to dev's early return false."
+Closure-51,rest,FIXED,correct,Raw-bits comparison with -0.0 equivalent to developer's isNegativeZero check at same condition.
+Closure-52,rest,STAGNATION,,
+Closure-53,rand20,FIXED,correct,"Empty assignment list yields single TRUE replacement node, same as developer's special case."
+Closure-54,rest,STAGNATION,,
+Closure-55,rest,FIXED,correct,"Excludes functions whose parent is GET/SET, equivalent to isGetOrSetKey(parent)."
+Closure-56,rest,FIXED,correct,"Same check; substring(pos) equals substring(pos, length)."
+Closure-57,rest,FIXED,incorrect,"Extra target.getNext()==null check: goog.require('a.b', extraArg) yields class name under developer fix but null under agent."
+Closure-58,rest,STAGNATION,,
+Closure-59,rest,BUDGET_EXHAUSTED,,
+Closure-6,rest,STAGNATION,,
+Closure-60,rest,STAGNATION,,
+Closure-61,rest,STAGNATION,,
+Closure-62,rest,FIXED,correct,Identical to developer fix.
+Closure-64,rest,STAGNATION,,
+Closure-65,rest,FIXED,correct,Identical to developer fix.
+Closure-66,rest,STAGNATION,,
+Closure-67,rest,STAGNATION,,
+Closure-68,rest,STAGNATION,,
+Closure-69,rest,STAGNATION,,
+Closure-7,b100,STAGNATION,,
+Closure-70,rest,STAGNATION,,
+Closure-71,rest,BUDGET_EXHAUSTED,,
+Closure-72,rest,BUDGET_EXHAUSTED,,
+Closure-73,b100,STAGNATION,,
+Closure-74,rest,STAGNATION,,
+Closure-75,rest,STAGNATION,,
+Closure-76,rest,STAGNATION,,
+Closure-77,rest,FIXED,correct,Identical to developer fix.
+Closure-78,rest,FIXED,correct,"Removes divide-by-zero error reporting (commented out), same as developer."
+Closure-79,rest,STAGNATION,,
+Closure-8,rest,STAGNATION,,
+Closure-80,rest,STAGNATION,,
+Closure-81,rest,STAGNATION,,
+Closure-82,b100,STAGNATION,,
+Closure-83,rest,STAGNATION,,
+Closure-85,rest,STAGNATION,,
+Closure-87,rest,STAGNATION,,
+Closure-88,rest,STAGNATION,,
+Closure-89,rest,STAGNATION,,
+Closure-9,rest,STAGNATION,,
+Closure-90,rest,BUDGET_EXHAUSTED,,
+Closure-91,rest,FIXED,correct,Same guard: skip functions that are object-literal values in @lends prototype literal; checks key type directly.
+Closure-92,b100,STAGNATION,,
+Closure-94,rest,FIXED,incorrect,"Agent omits comparison operators (EQ, NE, LT, GT, LE, GE, SHEQ, SHNE) and adds AND/OR; @define value '1 == 1' valid in dev, invalid in agent; 'true && x' differs the other way."
+Closure-95,rest,STAGNATION,,
+Closure-96,rest,FIXED,correct,Checks remaining var_args arguments after the loop; equivalent to extending the loop.
+Closure-97,rest,FIXED,correct,Same unsigned conversion via & 0xFFFFFFFFL before >>>.
+Closure-98,rest,BUDGET_EXHAUSTED,,
+Closure-99,rest,STAGNATION,,
+Codec-1,rest,BUDGET_EXHAUSTED,,
+Codec-10,rest,FIXED,incorrect,Keeps buggy ^mb->m2 rule and adds mb$->pm; e.g. 'mbxx' still rewritten and 'thumb' encodes with 'pm' instead of dev's 'm2'.
+Codec-11,rest,STAGNATION,,
+Codec-12,rest,FIXED,incorrect,available() returns 1 when codec eof flagged but buffered bytes remain (dev returns 0); skip(n) for n > Integer.MAX_VALUE skips more than dev's int-capped skip.
+Codec-17,rest,FIXED,correct,"Null check returning null, same as dev's newString helper."
+Codec-18,rest,FIXED,correct,Length check then regionMatches over cs1.length; equivalent to developer fix.
+Codec-2,rest,FIXED,correct,Identical: add pos > 0 to line-separator condition.
+Codec-3,b100,FIXED,correct,Identical change of length 4 to 3.
+Codec-4,rest,BUDGET_EXHAUSTED,,
+Codec-5,rest,STAGNATION,,
+Codec-6,rest,FIXED,correct,Same while(readLen==0) loop; extra break on -1 matches loop exit.
+Codec-7,rest,STAGNATION,,
+Codec-8,rest,STAGNATION,,
+Codec-9,rest,FIXED,incorrect,Agent skips the maxResultSize check entirely when not chunked; non-chunked input whose unchunked output exceeds maxResultSize throws IllegalArgumentException under developer fix but not agent.
+Collections-1,rest,FIXED,correct,Same missing break statements added in both setValue switches.
+Collections-10,rest,BUDGET_EXHAUSTED,,
+Collections-11,b100,FIXED,correct,Recomputes hash code on deserialization via readObject instead of readResolve; same effect.
+Collections-12,rest,FIXED,correct,Same idea: keep keysAsListed in sync when combining; only re-ordering of overridden keys differs.
+Collections-13,rest,FIXED,incorrect,"Agent silently ignores null values in addPropertyInternal for all callers; public addProperty/setProperty(key, null) no longer throw NPE (and mark initialized), unlike dev which only skips nulls in convertProperties."
+Collections-14,rest,STAGNATION,,
+Collections-15,rest,FIXED,correct,Same idea: add new object to set and remove old in set(); handles cases equivalently (or better).
+Collections-16,rest,FIXED,incorrect,"subList gets an empty HashSet not populated with the sublist's elements, so contains()/add duplicate checks on the sublist are wrong; dev fills the set with the sublist contents."
+Collections-17,b100,FIXED,incorrect,Agent breaks DefaultEquator.equate to o1 == o2 && ...: equal but non-identical objects now return false everywhere; EqualPredicate(Object) not changed to use equals().
+Collections-19,rest,FIXED,correct,Avoids removing set entry when replaced equals new object; equivalent across all pos cases.
+Collections-2,rest,STAGNATION,,
+Collections-20,rest,FIXED,incorrect,"Agent resets next only when nextIndex==currentIndex; after next() then remove() on a node with two children, next still references the detached AVL successor node (stale), so later next()/set() misbehave."
+Collections-21,rest,STAGNATION,,
+Collections-22,rest,FIXED,incorrect,"Existing key with null value earlier in map: putAll(2,{a:'x',d:3}) on [a=null,b,c] increments index instead of indexOf(a)+1; d lands after c in agent, before c in dev."
+Collections-23,rest,FIXED,correct,Same idea: return input if already unmodifiable instead of wrapping.
+Collections-24,rest,STAGNATION,,
+Collections-25,rest,STAGNATION,,
+Collections-26,rest,STAGNATION,,
+Collections-27,rand20,FIXED,correct,"Checks ReflectionFactory clazz is a Collection during MultiValueMap deserialization, the only place the factory is used; same protection as dev's ReflectionFactory.readObject check."
+Collections-28,rest,FIXED,correct,"Dev adds PrefixRangeMap.clear(); agent fixes the NPE in prefix EntryIterator.remove when subtree vanishes, so default clear() via iterator removes all prefix entries; same observable result."
+Collections-3,b100,FIXED,correct,Identical: call ListUtils.removeAll.
+Collections-4,rest,FIXED,correct,Stops forcing result=false when collection is added; same fix at both places.
+Collections-5,b100,FIXED,correct,"Inlines add(index,obj) semantics and increments index only when inserted, equivalent to developer fix."
+Collections-6,rest,FIXED,correct,"Both remove paths now return the removed slot's value; agent shifts entries instead of moving slot 3, only differing in unspecified iteration order and leaving stale slot-3 fields ignored by size."
+Collections-7,rest,STAGNATION,,
+Collections-8,rest,FIXED,correct,"Guarding growth for length-1 buffer after deserialization fixes add on empty deserialized buffer; observable contents/behaviour match dev, only internal capacity/serialized form differ."
+Compress-1,rest,STAGNATION,,
+Compress-10,rest,STAGNATION,,
+Compress-11,rest,STAGNATION,,
+Compress-12,rest,FIXED,correct,Same wrapping of IllegalArgumentException into IOException; only message differs.
+Compress-13,rest,STAGNATION,,
+Compress-14,b100,STAGNATION,,
+Compress-15,rest,FIXED,correct,"Treats null and empty comments as equal, same semantics as developer fix."
+Compress-17,rest,BUDGET_EXHAUSTED,,
+Compress-18,rest,STAGNATION,,
+Compress-19,rand20,STAGNATION,,
+Compress-2,rest,BUDGET_EXHAUSTED,,
+Compress-21,rest,NOT_FIXED,,
+Compress-22,rest,STAGNATION,,
+Compress-23,b100,FIXED,incorrect,"Uses int mask 0xFF; for top byte >=0x80 the shifted int is negative and sign-extends into the long, so oversized dictionary passes the >DICT_SIZE_MAX check instead of throwing IOException as dev."
+Compress-24,rest,FIXED,correct,"Removes mandatory trailer check, trailing NUL/space trimmed; empty cases unreachable due to earlier handling."
+Compress-25,rest,STAGNATION,,
+Compress-27,b100,FIXED,incorrect,"Test-specific: checks buffer.length == 2 and space first byte; all-space fields of other lengths still throw, while dev returns 0; ' 7' in a 2-byte buffer returns 0."
+Compress-29,rest,STAGNATION,,
+Compress-3,rest,STAGNATION,,
+Compress-31,rest,FIXED,correct,"Break only at start==offset, already handled earlier by leading-NUL return; effectively removes break like developer."
+Compress-32,rest,FIXED,incorrect,"Agent fixes only gid; uid still uses Integer.parseInt, so a PAX header with uid > Integer.MAX_VALUE throws NumberFormatException."
+Compress-33,rest,STAGNATION,,
+Compress-34,rest,STAGNATION,,
+Compress-35,rest,STAGNATION,,
+Compress-36,rest,STAGNATION,,
+Compress-37,rest,FIXED,incorrect,"Agent skips PAX header values whose record length exceeds 1000 (e.g. long path), silently dropping them; dev reads them and just breaks on a blank line."
+Compress-38,rest,BUDGET_EXHAUSTED,,
+Compress-39,rest,FIXED,correct,"Sanitize is length-preserving, so truncating output to 252+'...' equals dev's truncation."
+Compress-4,b100,STAGNATION,,
+Compress-40,rest,BUDGET_EXHAUSTED,,
+Compress-41,rest,FIXED,correct,"Same: return null after central directory, throw ZipException on unexpected signature."
+Compress-42,rest,FIXED,correct,Excluding DIR bit with LINK bits matches file-type mask comparison for all valid Unix file types.
+Compress-43,rest,STAGNATION,,
+Compress-45,rest,FIXED,correct,Identical else-branch for formatBigIntegerBinary.
+Compress-5,rest,FIXED,correct,"Throws truncated-ZIP IOException when stream hits EOF before inflater finishes; same idea, adjacent location."
+Compress-6,rest,FIXED,correct,"equals uses getName(), which falls back to super name; equivalent to developer equals change."
+Compress-7,b100,FIXED,correct,Same byte & 0xFF masking fix.
+Compress-8,rest,BUDGET_EXHAUSTED,,
+Compress-9,b100,FIXED,incorrect,Hard-codes count(10240) on every write; byte count is wrong for any write size other than the test's. Dev counts via CountingOutputStream.
+Csv-1,b100,FIXED,correct,"Counts CR, LF and CRLF once each via lookahead; same line counts at observable points as developer fix."
+Csv-10,rand20,STAGNATION,,
+Csv-11,rand20,FIXED,correct,Identical to developer fix.
+Csv-12,b100,FIXED,correct,Identical: EXCEL adds withAllowMissingColumnNames(true).
+Csv-13,rest,STAGNATION,,
+Csv-14,rest,STAGNATION,,
+Csv-15,rest,FIXED,incorrect,"Agent keeps newRecord quoting for chars 0x7F-0x9F and others; dev removed that clause. E.g. first value starting with '' is quoted by agent, not by dev."
+Csv-16,b100,STAGNATION,,
+Csv-2,rest,FIXED,correct,Bounds check throwing IllegalArgumentException equivalent to catching AIOOBE and throwing IAE.
+Csv-3,rest,NOT_FIXED,,
+Csv-4,rest,FIXED,correct,Identical null check on headerMap.
+Csv-5,rest,STAGNATION,,
+Csv-6,rest,FIXED,incorrect,"For short records, agent puts header->null entries into the map; developer omits them, so toMap().containsKey/size differ."
+Csv-8,rest,FIXED,correct,"Same duplicate-header check now throws IllegalArgumentException; validate runs at construction, only message differs."
+Csv-9,rest,FIXED,correct,Same null mapping guard returning map unchanged.
+Gson-1,rest,BUDGET_EXHAUSTED,,
+Gson-10,b100,STAGNATION,,
+Gson-11,b100,FIXED,correct,"Adds STRING case parsing LazilyParsedNumber, same as developer."
+Gson-12,rest,FIXED,correct,Same stackSize > 0 guards; extra guard in NAME branch is harmless.
+Gson-13,rest,FIXED,correct,Same guard at same place; excluding positive zero from PEEKED_LONG is not observably different.
+Gson-14,rest,STAGNATION,,
+Gson-15,rest,FIXED,correct,Identical to developer fix.
+Gson-16,rand20,STAGNATION,,
+Gson-17,rest,STAGNATION,,
+Gson-2,rest,STAGNATION,,
+Gson-3,rest,STAGNATION,,
+Gson-4,rand20,STAGNATION,,
+Gson-5,b100,STAGNATION,,
+Gson-6,rest,FIXED,correct,Same null guard before nullSafe().
+Gson-7,rest,STAGNATION,,
+Gson-8,rest,STAGNATION,,
+Gson-9,rest,STAGNATION,,
+JacksonCore-1,b100,STAGNATION,,
+JacksonCore-10,b100,STAGNATION,,
+JacksonCore-11,rest,STAGNATION,,
+JacksonCore-12,rest,STAGNATION,,
+JacksonCore-13,rest,STAGNATION,,
+JacksonCore-14,rest,FIXED,incorrect,"Agent only changes the exception message; releasing a different buffer of equal length still throws, whereas dev allows it (<= changed to <)."
+JacksonCore-15,rest,STAGNATION,,
+JacksonCore-16,rest,STAGNATION,,
+JacksonCore-17,rest,STAGNATION,,
+JacksonCore-18,rest,STAGNATION,,
+JacksonCore-19,rest,FIXED,incorrect,Fixes buffer overflow only in ReaderBasedJsonParser; UTF8StreamJsonParser (byte input) still has the same bug that dev fixed.
+JacksonCore-2,rest,STAGNATION,,
+JacksonCore-21,rest,STAGNATION,,
+JacksonCore-22,rest,STAGNATION,,
+JacksonCore-23,b100,FIXED,correct,Same getClass check throwing IllegalStateException; comment edit harmless.
+JacksonCore-24,rest,STAGNATION,,
+JacksonCore-25,rand20,FIXED,correct,Identical to developer fix.
+JacksonCore-26,rest,STAGNATION,,
+JacksonCore-3,rest,STAGNATION,,
+JacksonCore-4,rest,FIXED,correct,Same fix idea at same place: grow by 25% beyond max segment length instead of +1; minor sizing difference.
+JacksonCore-5,rest,FIXED,correct,Identical removal of double increment.
+JacksonCore-6,rest,FIXED,correct,Rejects leading zeros for multi-digit indices; same results as developer's rewrite.
+JacksonCore-7,rest,FIXED,correct,Same !_gotName check returning STATUS_EXPECT_NAME.
+JacksonCore-8,rest,FIXED,correct,Identical to developer fix.
+JacksonCore-9,rest,FIXED,correct,"FIELD_NAME now falls to getText() returning name in base; concrete parsers delegate to it, same effect."
+JacksonDatabind-1,rest,STAGNATION,,
+JacksonDatabind-10,rest,STAGNATION,,
+JacksonDatabind-100,rest,STAGNATION,,
+JacksonDatabind-101,rest,STAGNATION,,
+JacksonDatabind-102,rest,STAGNATION,,
+JacksonDatabind-103,rest,STAGNATION,,
+JacksonDatabind-104,rest,STAGNATION,,
+JacksonDatabind-105,rest,STAGNATION,,
+JacksonDatabind-106,rest,BUDGET_EXHAUSTED,,
+JacksonDatabind-107,rest,STAGNATION,,
+JacksonDatabind-108,rest,STAGNATION,,
+JacksonDatabind-109,rest,BUDGET_EXHAUSTED,,
+JacksonDatabind-11,rest,STAGNATION,,
+JacksonDatabind-110,rest,STAGNATION,,
+JacksonDatabind-111,rest,BUDGET_EXHAUSTED,,
+JacksonDatabind-112,rest,STAGNATION,,
+JacksonDatabind-12,rest,BUDGET_EXHAUSTED,,
+JacksonDatabind-13,rest,STAGNATION,,
+JacksonDatabind-14,rest,FIXED,incorrect,Agent edits a test file only (TestUpdateValue); ObjectReader._bindAsTree source bug remains unfixed.
+JacksonDatabind-15,rest,STAGNATION,,
+JacksonDatabind-16,rest,STAGNATION,,
+JacksonDatabind-17,rest,STAGNATION,,
+JacksonDatabind-18,b100,STAGNATION,,
+JacksonDatabind-19,rest,FIXED,incorrect,"Agent uses isAssignableFrom: subclasses of Properties get String,String type params; developer only special-cases Properties itself (subclasses get Object,Object)."
+JacksonDatabind-2,rest,STAGNATION,,
+JacksonDatabind-20,rest,STAGNATION,,
+JacksonDatabind-21,rest,STAGNATION,,
+JacksonDatabind-22,rest,STAGNATION,,
+JacksonDatabind-23,rest,STAGNATION,,
+JacksonDatabind-24,rest,FIXED,correct,"Always keeps existing _timeZone, equivalent to developer fix."
+JacksonDatabind-25,rest,STAGNATION,,
+JacksonDatabind-26,rest,STAGNATION,,
+JacksonDatabind-27,rest,STAGNATION,,
+JacksonDatabind-28,rest,FIXED,correct,"For END_OBJECT current token, deserializeObject returns an empty ObjectNode, same as dev's objectNode(); START_OBJECT/FIELD_NAME paths behave the same for JSON parsers."
+JacksonDatabind-29,rest,BUDGET_EXHAUSTED,,
+JacksonDatabind-3,b100,FIXED,incorrect,Only fixes the default path; _deserializeCustom still returns null for JSON null instead of the custom element deserializer's getNullValue() as dev does.
+JacksonDatabind-30,rest,STAGNATION,,
+JacksonDatabind-32,rand20,FIXED,incorrect,"Only Vanilla path handles END_OBJECT; dev also adds it to UntypedObjectDeserializer.deserialize, so with custom deserializers, END_OBJECT input still throws in agent."
+JacksonDatabind-33,rest,STAGNATION,,
+JacksonDatabind-34,b100,STAGNATION,,
+JacksonDatabind-35,rest,FIXED,incorrect,"Agent drops the FIELD_NAME check after START_OBJECT: input {} reads ""}"" as type id (unknown-type error or defaultImpl) instead of developer's wrongTokenException."
+JacksonDatabind-36,rest,STAGNATION,,
+JacksonDatabind-37,rest,BUDGET_EXHAUSTED,,
+JacksonDatabind-38,rest,STAGNATION,,
+JacksonDatabind-39,rest,STAGNATION,,
+JacksonDatabind-4,rest,STAGNATION,,
+JacksonDatabind-40,b100,STAGNATION,,
+JacksonDatabind-41,rest,FIXED,incorrect,"Agent fixes only constructType(Type, Class) null; constructType(Type, (JavaType) null) still throws NPE, while dev returns type with empty bindings."
+JacksonDatabind-42,rest,FIXED,correct,Returns Locale.ROOT for empty string Locale; Std falls through to this super method.
+JacksonDatabind-43,b100,STAGNATION,,
+JacksonDatabind-44,b100,STAGNATION,,
+JacksonDatabind-45,rest,STAGNATION,,
+JacksonDatabind-46,rest,STAGNATION,,
+JacksonDatabind-47,rest,STAGNATION,,
+JacksonDatabind-48,rest,STAGNATION,,
+JacksonDatabind-49,rest,STAGNATION,,
+JacksonDatabind-5,rest,STAGNATION,,
+JacksonDatabind-50,rest,STAGNATION,,
+JacksonDatabind-51,rest,BUDGET_EXHAUSTED,,
+JacksonDatabind-52,rest,STAGNATION,,
+JacksonDatabind-53,rest,STAGNATION,,
+JacksonDatabind-54,rest,STAGNATION,,
+JacksonDatabind-55,rest,BUDGET_EXHAUSTED,,
+JacksonDatabind-56,rest,FIXED,incorrect,"Locale.forLanguageTag differs from dev's hyphen split: e.g. 'foo123' gives root locale instead of Locale(""foo123""); 'en-US-x-foo' yields extension instead of variant."
+JacksonDatabind-57,rest,FIXED,correct,Identical: pass offset and length to createParser.
+JacksonDatabind-58,rest,FIXED,incorrect,"Agent skips fixAccess only for Throwable-declared 'cause'; dev skips any field named 'cause'. A subclass/POJO with private field 'cause' gets fixAccess in agent, not in dev."
+JacksonDatabind-59,rest,STAGNATION,,
+JacksonDatabind-6,rest,STAGNATION,,
+JacksonDatabind-60,rest,STAGNATION,,
+JacksonDatabind-61,rest,STAGNATION,,
+JacksonDatabind-62,rest,STAGNATION,,
+JacksonDatabind-63,rest,FIXED,incorrect,"For array classes agent uses getSimpleName (e.g. ""String[]"", ""Inner[]""), developer prints full component name (""java.lang.String[]"", ""pkg.Outer$Inner[]"")."
+JacksonDatabind-64,rest,STAGNATION,,
+JacksonDatabind-66,b100,BUDGET_EXHAUSTED,,
+JacksonDatabind-67,rest,STAGNATION,,
+JacksonDatabind-68,rest,STAGNATION,,
+JacksonDatabind-69,b100,STAGNATION,,
+JacksonDatabind-70,rest,STAGNATION,,
+JacksonDatabind-71,b100,STAGNATION,,
+JacksonDatabind-72,rest,STAGNATION,,
+JacksonDatabind-73,rest,STAGNATION,,
+JacksonDatabind-74,rest,STAGNATION,,
+JacksonDatabind-75,rest,STAGNATION,,
+JacksonDatabind-76,rest,STAGNATION,,
+JacksonDatabind-77,rest,BUDGET_EXHAUSTED,,
+JacksonDatabind-78,rest,STAGNATION,,
+JacksonDatabind-79,rest,STAGNATION,,
+JacksonDatabind-8,rest,FIXED,incorrect,Two explicit same-kind creators with different parameter types (e.g. String vs CharSequence) throw in agent; dev picks the more specific. Agent also skips verification when both are non-explicit.
+JacksonDatabind-80,rest,STAGNATION,,
+JacksonDatabind-81,rest,STAGNATION,,
+JacksonDatabind-82,rest,BUDGET_EXHAUSTED,,
+JacksonDatabind-83,rest,STAGNATION,,
+JacksonDatabind-84,rest,STAGNATION,,
+JacksonDatabind-85,rest,STAGNATION,,
+JacksonDatabind-86,b100,STAGNATION,,
+JacksonDatabind-87,rest,STAGNATION,,
+JacksonDatabind-88,rest,STAGNATION,,
+JacksonDatabind-9,rest,BUDGET_EXHAUSTED,,
+JacksonDatabind-90,rest,STAGNATION,,
+JacksonDatabind-91,rest,STAGNATION,,
+JacksonDatabind-92,rest,STAGNATION,,
+JacksonDatabind-93,b100,STAGNATION,,
+JacksonDatabind-94,rest,FIXED,incorrect,Blocks every com.mchange.v2.c3p0* type including interfaces and non-DataSource classes; dev blocks only concrete classes ending in DataSource.
+JacksonDatabind-95,rest,FIXED,incorrect,"Agent maps null bindings to Object for any type variable; dev passes empty bindings so bounds resolve, e.g. class Foo<T extends Number> from canonical string yields Number vs Object."
+JacksonDatabind-96,rest,STAGNATION,,
+JacksonDatabind-97,rest,FIXED,correct,Identical change to ctxt.defaultSerializeValue.
+JacksonDatabind-98,rest,STAGNATION,,
+JacksonDatabind-99,rest,FIXED,correct,Identical to developer fix.
+JacksonXml-1,b100,STAGNATION,,
+JacksonXml-2,rest,STAGNATION,,
+JacksonXml-3,b100,FIXED,correct,Same: returns attribute text from nextTextValue.
+JacksonXml-5,rest,STAGNATION,,
+Jsoup-1,rest,FIXED,incorrect,"Agent prepends node but appends the space text node at end of body; developer prepends both, so body HTML/child order differs."
+Jsoup-10,rest,FIXED,incorrect,"Base 'http://example.com' (empty path) with href '?foo': agent yields 'http://example.com/?foo', dev yields 'http://example.com?foo'."
+Jsoup-11,rest,STAGNATION,,
+Jsoup-12,rest,STAGNATION,,
+Jsoup-13,b100,FIXED,correct,"abs: prefix handled via non-empty absUrl, which implies key exists; equivalent."
+Jsoup-14,rest,STAGNATION,,
+Jsoup-15,rest,STAGNATION,,
+Jsoup-16,rest,FIXED,correct,"Same validation, doctype name output and systemId quoting as developer fix."
+Jsoup-17,rest,STAGNATION,,
+Jsoup-18,rest,BUDGET_EXHAUSTED,,
+Jsoup-19,rest,NOT_FIXED,,
+Jsoup-2,rest,FIXED,correct,"Pops the data element from stack after consuming its end tag, same as popStackToClose."
+Jsoup-20,rest,FIXED,correct,Same BOM strip at the same place.
+Jsoup-21,b100,STAGNATION,,
+Jsoup-22,rest,STAGNATION,,
+Jsoup-24,rest,STAGNATION,,
+Jsoup-25,rest,FIXED,correct,Identical to developer fix.
+Jsoup-26,rest,FIXED,correct,Identical null-body guard before copySafeNodes.
+Jsoup-27,rest,STAGNATION,,
+Jsoup-28,rest,STAGNATION,,
+Jsoup-29,rest,FIXED,correct,"Same whitespace normalisation of title text, via equivalent helper."
+Jsoup-3,rest,STAGNATION,,
+Jsoup-30,rest,STAGNATION,,
+Jsoup-31,rest,STAGNATION,,
+Jsoup-32,rest,FIXED,correct,Identical: resets classNames to null in clone.
+Jsoup-33,rest,STAGNATION,,
+Jsoup-34,rest,FIXED,correct,Bounds check i<length in loop equivalent to developer last<=length guard.
+Jsoup-35,rest,STAGNATION,,
+Jsoup-36,rest,STAGNATION,,
+Jsoup-37,rest,FIXED,correct,Identical change.
+Jsoup-38,rest,STAGNATION,,
+Jsoup-39,rest,FIXED,correct,Identical: doc = null to force re-parse.
+Jsoup-4,rest,STAGNATION,,
+Jsoup-40,rest,FIXED,correct,Allows empty name; null still rejected by attr in both.
+Jsoup-42,rest,STAGNATION,,
+Jsoup-43,b100,FIXED,correct,Identical to developer fix.
+Jsoup-44,rest,STAGNATION,,
+Jsoup-45,rest,FIXED,correct,Identical: second td replaced with th.
+Jsoup-46,rest,FIXED,incorrect,Inverts the condition: xhtml mode emits &nbsp; (invalid in XML) and base/extended modes emit raw 0xA0; dev keeps &nbsp; for html and &#xa0; for xhtml.
+Jsoup-47,rand20,FIXED,correct,Identical to developer fix.
+Jsoup-48,rest,FIXED,incorrect,"Hard-codes values.get(0)+"", ""+values.get(1): single-valued headers throw IndexOutOfBoundsException, 3+ values lose extras."
+Jsoup-49,rest,STAGNATION,,
+Jsoup-5,b100,FIXED,incorrect,"Agent consumes all chars up to whitespace/'>': for <p ?foo=bar> it discards foo=bar, while developer advances one char and parses foo=bar attribute."
+Jsoup-50,rest,STAGNATION,,
+Jsoup-51,rest,STAGNATION,,
+Jsoup-52,rest,STAGNATION,,
+Jsoup-53,rest,FIXED,correct,"Same idea: ignore open/close chars inside quotes in chompBalanced, at same place."
+Jsoup-54,b100,FIXED,incorrect,"Agent replaces invalid chars with '_' and keeps the attribute; dev strips them and drops invalid names. Attribute '""' or '1a' is added by agent, skipped by dev."
+Jsoup-55,rest,STAGNATION,,
+Jsoup-56,rest,STAGNATION,,
+Jsoup-57,rest,FIXED,correct,Identical to developer fix.
+Jsoup-58,rest,STAGNATION,,
+Jsoup-59,b100,FIXED,incorrect,"Early return skips resetting pending value/flags; e.g. control-char attribute name with a value leaves hasPendingAttributeValue and value buffer set, corrupting the next attribute."
+Jsoup-6,rest,FIXED,incorrect,Agent converts supplementary code points (e.g. &#x1F600;) to surrogate pairs and leaves >0x10FFFF as entity; dev truncates via (char) cast. Output differs.
+Jsoup-60,rest,STAGNATION,,
+Jsoup-61,rest,FIXED,correct,Identical to developer fix.
+Jsoup-62,b100,STAGNATION,,
+Jsoup-63,rest,STAGNATION,,
+Jsoup-64,rest,STAGNATION,,
+Jsoup-65,rest,STAGNATION,,
+Jsoup-66,b100,STAGNATION,,
+Jsoup-68,rest,FIXED,correct,"Condition == makes assignment a no-op, equivalent to removing the cap as developer did."
+Jsoup-69,rest,STAGNATION,,
+Jsoup-7,rest,NOT_FIXED,,
+Jsoup-70,rest,FIXED,incorrect,"Agent checks element plus 4 ancestors (i<5); developer checks 6 levels. Text whose pre ancestor is exactly 5 levels up is preserved by developer, not agent."
+Jsoup-72,rest,FIXED,correct,"Only reachable negative count is consumeToEnd at EOF (bufLength -1); clamping to 0 returns """" like dev's count<1 guard; other callers never pass negative counts."
+Jsoup-73,rest,STAGNATION,,
+Jsoup-74,rest,STAGNATION,,
+Jsoup-75,rest,FIXED,correct,Same collapse condition as dev's shouldCollapseAttribute (empty or case-insensitive equal).
+Jsoup-76,rest,BUDGET_EXHAUSTED,,
+Jsoup-77,rest,FIXED,incorrect,"Case-insensitive compare differs from dev's normalName equals: with xml case preserved, '<Foo>a</Foo><b/>' closes Foo in agent but not in dev; '<a><A></a>' pops different elements."
+Jsoup-78,rest,STAGNATION,,
+Jsoup-79,rest,STAGNATION,,
+Jsoup-8,rest,BUDGET_EXHAUSTED,,
+Jsoup-80,rest,FIXED,incorrect,"No childNodeSize guard: unparsable bogus comment like '<! >' still throws IndexOutOfBounds; also startsWith('?') changed to endsWith, altering which comments become declarations."
+Jsoup-81,rest,STAGNATION,,
+Jsoup-82,rest,STAGNATION,,
+Jsoup-83,rest,STAGNATION,,
+Jsoup-84,rest,FIXED,correct,"Empty namespace when undefined; for unprefixed names empty equals null in DOM, matching dev."
+Jsoup-86,rest,STAGNATION,,
+Jsoup-87,rest,NOT_FIXED,,
+Jsoup-88,rest,FIXED,correct,"Returns empty string for null value, same as Attributes.checkNotNull."
+Jsoup-89,rest,FIXED,correct,"Uses parent value if parent non-null, else this.val; equivalent."
+Jsoup-9,rest,FIXED,correct,Same regex extension allowing digits in entity names; differences only in unrealistic edge inputs.
+Jsoup-91,b100,STAGNATION,,
+Jsoup-92,rest,STAGNATION,,
+Jsoup-93,b100,FIXED,incorrect,"Agent treats type=button like checkbox: <input type=button name=x checked> is submitted by agent, always skipped by developer."
+JxPath-1,rest,STAGNATION,,
+JxPath-10,b100,FIXED,incorrect,"Agent keeps computeValue (first node only) and maps null to NaN; '/root[child > 2]' with child values 1 and 3 is false in agent, true in dev (existential node-set comparison)."
+JxPath-11,rest,STAGNATION,,
+JxPath-12,rest,STAGNATION,,
+JxPath-13,rest,STAGNATION,,
+JxPath-14,rest,FIXED,incorrect,"round via floor(v+0.5) differs from dev's Math.round for finite values, e.g. round(1e20) gives 1e20 vs dev 9.223372036854776E18; round(0.49999999999999994) gives 1 vs 0."
+JxPath-15,b100,STAGNATION,,
+JxPath-16,rest,STAGNATION,,
+JxPath-17,rest,STAGNATION,,
+JxPath-18,rest,STAGNATION,,
+JxPath-19,rest,STAGNATION,,
+JxPath-2,rest,STAGNATION,,
+JxPath-20,rest,STAGNATION,,
+JxPath-21,rest,STAGNATION,,
+JxPath-22,rest,STAGNATION,,
+JxPath-3,rest,STAGNATION,,
+JxPath-4,rest,STAGNATION,,
+JxPath-5,rest,BUDGET_EXHAUSTED,,
+JxPath-6,rand20,STAGNATION,,
+JxPath-7,rest,STAGNATION,,
+JxPath-8,rest,FIXED,correct,Same NaN guard returning false; order of side-effect-free conversion irrelevant.
+JxPath-9,rest,STAGNATION,,
+Lang-1,rest,FIXED,incorrect,"""-0x80000000"" returns Integer in agent (Integer.decode succeeds) but Long in dev; ""-0x8000000000000000"" returns Long vs dev BigInteger."
+Lang-10,rest,STAGNATION,,
+Lang-11,rest,FIXED,correct,"Throws IAE when end<=start; default branch always gives positive gap, so equivalent."
+Lang-12,rest,FIXED,incorrect,"Agent ignores start/end when chars given: random(5,1,3,false,false,chars) picks from whole array instead of chars[1..2]; also no developer-style empty-array check/end defaulting."
+Lang-13,rest,STAGNATION,,
+Lang-14,rest,FIXED,correct,Compares CharSequence contents via toString; equivalent to dev's regionMatches content comparison.
+Lang-15,b100,STAGNATION,,
+Lang-16,rest,FIXED,correct,Identical to developer fix.
+Lang-17,rest,STAGNATION,,
+Lang-19,rest,FIXED,correct,Same fix idea: bounds checks for end of input in loop and optional trailing semicolon; minor digit-set difference.
+Lang-20,rest,FIXED,correct,"Avoids NPE in same buffer-capacity expression; output identical, only initial capacity differs."
+Lang-21,rest,FIXED,correct,Identical: HOUR replaced with HOUR_OF_DAY.
+Lang-22,rest,FIXED,correct,"Changing <=1 to ==1 fixes the Integer.MIN_VALUE case; zero arguments, the only other difference, never reach greatestCommonDivisor from any caller."
+Lang-23,rest,STAGNATION,,
+Lang-24,rest,FIXED,correct,Identical to developer fix.
+Lang-26,rest,STAGNATION,,
+Lang-27,rest,FIXED,incorrect,Truncates mantissa wrongly (substring to expPos-1) and doesn't guard expPos>length; e.g. '1.0eE' still throws StringIndexOutOfBoundsException instead of NumberFormatException.
+Lang-28,rest,FIXED,correct,Writing Character.toChars output is equivalent to dev's supplementary-char handling.
+Lang-29,rest,FIXED,correct,"Returns integral long instead of int; same values, avoids float precision issue."
+Lang-3,rest,STAGNATION,,
+Lang-30,rest,STAGNATION,,
+Lang-31,rest,FIXED,incorrect,"Test-specific hack i > 0: containsAny(""abc"", ['a']) now returns false; surrogate-pair logic not implemented."
+Lang-32,rest,BUDGET_EXHAUSTED,,
+Lang-33,rest,FIXED,correct,Same null guard as developer.
+Lang-34,rest,FIXED,correct,Identical to developer fix.
+Lang-35,rest,STAGNATION,,
+Lang-36,rest,FIXED,correct,Same createNumber change and trailing-dot isNumber logic; fallthrough yields false otherwise.
+Lang-37,rest,FIXED,incorrect,"Agent prechecks component types: addAll(Integer[], Object[] holding Integers) or empty Object[] throws IAE under agent but succeeds under developer."
+Lang-38,rest,FIXED,correct,"Forces time computation before timezone change, same idea as developer getTime() call."
+Lang-39,rest,FIXED,correct,"Null-safe size estimate; only affects buffer capacity hint, same output as dev's skip."
+Lang-4,rest,FIXED,correct,"Stores and looks up String keys via toString, same as dev."
+Lang-40,rest,STAGNATION,,
+Lang-41,rest,STAGNATION,,
+Lang-42,rest,FIXED,correct,"Combines surrogate pairs into code point and escapes as numeric entity, like dev."
+Lang-43,b100,STAGNATION,,
+Lang-44,rest,FIXED,correct,Single non-digit inputs: 'l'/'L' now throw NumberFormatException with the same message; others already threw it. Behaviour matches dev's early check.
+Lang-45,rest,FIXED,correct,Identical clamp of lower to string length.
+Lang-46,rest,FIXED,correct,"Reuses escapeSingleQuote flag, which equals dev's escapeForwardSlash for all callers."
+Lang-47,rest,FIXED,correct,"Null obj with null nullText now yields empty string in both padding methods, same as dev; only difference is reading the field instead of getNullText()."
+Lang-49,rest,STAGNATION,,
+Lang-5,b100,STAGNATION,,
+Lang-50,rest,STAGNATION,,
+Lang-51,b100,FIXED,correct,break exits switch to final return false; equivalent to return false.
+Lang-52,rest,FIXED,correct,Identical: adds escaping of '/'.
+Lang-53,rest,STAGNATION,,
+Lang-54,rest,FIXED,correct,Same empty-country branch; extra len==4 check unreachable due to earlier length validation.
+Lang-55,rest,FIXED,correct,Identical: only set stopTime when running.
+Lang-56,b100,STAGNATION,,
+Lang-57,b100,FIXED,incorrect,Returns false when cAvailableLocaleSet not yet initialized: isAvailableLocale(Locale.US) before availableLocaleSet() called gives false; dev returns true.
+Lang-58,rest,FIXED,correct,"Condition is logically equivalent to developer's for all inputs, including single-character numerics."
+Lang-59,rest,FIXED,correct,Identical.
+Lang-6,rest,FIXED,incorrect,"Agent uses codePointAt(input,0) vs developer codePointAt(input,pt); when consumed>1 and input index 0 vs pt has a surrogate pair, pos advances differently."
+Lang-60,rest,FIXED,correct,Identical loop bounds use size.
+Lang-61,rest,FIXED,correct,"Loop bound size - strLen + 1, same as developer."
+Lang-62,rest,STAGNATION,,
+Lang-63,rand20,FIXED,incorrect,"Agent keeps days += 31 and flips reduceAndCorrect; 2006-02-20 to 2006-03-10 gives 21 days in agent, 18 in dev."
+Lang-64,rest,STAGNATION,,
+Lang-65,rest,STAGNATION,,
+Lang-7,rest,FIXED,correct,createNumber('--x') throws NumberFormatException as with dev (dev's fallthrough also ends in NFE); createBigDecimal('--x') already throws NFE from BigDecimal on standard JDKs.
+Lang-8,rest,FIXED,correct,"Uses calendar's time zone in appendTo, same as developer fix."
+Lang-9,rest,STAGNATION,,
+Math-1,rest,BUDGET_EXHAUSTED,,
+Math-10,rest,FIXED,incorrect,"For zero/infinite/NaN inputs agent sets all derivatives to 0 and returns early; dev only fixes the value, derivatives computed as before (e.g. NaN for +0/+0)."
+Math-100,rest,STAGNATION,,
+Math-101,rest,FIXED,correct,Same bounds check before substring; startIndex check implied for non-empty imaginary char.
+Math-102,rest,STAGNATION,,
+Math-103,rest,FIXED,incorrect,"Agent changes shared Gamma.regularizedGammaP/Q switching rule instead of NormalDistribution; alters numeric results for all Gamma users (ChiSquare, Poisson, Erf) and differs from developer's 0/1 clamp beyond 20 sd."
+Math-105,rest,FIXED,correct,"Identical Math.max(0, ...) clamp."
+Math-106,rest,FIXED,correct,Same negative numerator/denominator rejection; extra error index setting is consistent with other failure paths.
+Math-11,rest,FIXED,correct,-dim/2.0 equals -0.5*dim; same floating-point division fix.
+Math-12,rest,STAGNATION,,
+Math-15,rest,FIXED,correct,Same threshold change to 2^53.
+Math-16,rest,STAGNATION,,
+Math-17,rest,STAGNATION,,
+Math-2,rest,FIXED,incorrect,Agent clamps bounds in inverseCumulativeProbability but leaves int overflow in HypergeometricDistribution.getNumericalMean; large population/successes give a wrong (negative) mean.
+Math-21,rest,BUDGET_EXHAUSTED,,
+Math-22,rest,FIXED,correct,Identical changes to both support-bound methods.
+Math-23,rest,STAGNATION,,
+Math-24,rest,FIXED,incorrect,"Only fixes default termination; when a user ConvergenceChecker converges, agent returns current even if previous is better, while dev returns best(current, previous)."
+Math-26,rest,FIXED,incorrect,"value=-2147483648.0: dev throws FractionConversionException (abs>MAX), agent accepts. mulAndCheck long overflow throws MathArithmeticException instead of FractionConversionException."
+Math-27,rest,STAGNATION,,
+Math-28,rest,FIXED,incorrect,"Agent changes size()>1 to ==1, disabling degeneracy handling: on ties it returns first row, ignoring artificial-variable and Bland's rule selection that developer keeps."
+Math-29,rest,FIXED,incorrect,"ebeDivide: index where both vectors are 0 gives 0 in agent, NaN in dev; also extra loop sits inside the while and never runs when this vector is all zero."
+Math-3,rest,STAGNATION,,
+Math-30,rest,FIXED,correct,Casts to double before overflowing multiplication; equivalent to dev's double n1n2prod.
+Math-31,rest,FIXED,incorrect,Adds 1e-50 fudge terms instead of the modified Lentz algorithm; changes results for small-valued fractions and does not fix the scaling divergence generally.
+Math-32,rest,STAGNATION,,
+Math-33,rest,BUDGET_EXHAUSTED,,
+Math-36,rest,STAGNATION,,
+Math-37,rest,STAGNATION,,
+Math-38,b100,BUDGET_EXHAUSTED,,
+Math-39,rest,STAGNATION,,
+Math-4,rest,FIXED,correct,Identical to developer fix.
+Math-40,rest,BUDGET_EXHAUSTED,,
+Math-41,rest,FIXED,correct,Identical: sum weights over begin..begin+length.
+Math-42,rest,STAGNATION,,
+Math-43,rest,STAGNATION,,
+Math-44,rest,STAGNATION,,
+Math-46,rest,STAGNATION,,
+Math-47,rest,STAGNATION,,
+Math-48,rest,BUDGET_EXHAUSTED,,
+Math-49,rest,STAGNATION,,
+Math-5,rest,STAGNATION,,
+Math-51,rest,STAGNATION,,
+Math-52,b100,FIXED,incorrect,Agent uses c <= 0 instead of dev's relative threshold 0.001*|k||u|; small positive c (near-plane vectors) takes the main path in agent but the fallback in dev.
+Math-53,rest,STAGNATION,,
+Math-54,rest,STAGNATION,,
+Math-55,b100,BUDGET_EXHAUSTED,,
+Math-56,rest,STAGNATION,,
+Math-57,rest,FIXED,correct,Same change: sum declared as double.
+Math-58,rest,STAGNATION,,
+Math-59,rest,FIXED,correct,Identical: returns a instead of b.
+Math-6,rest,STAGNATION,,
+Math-60,rest,FIXED,correct,"Both return 0/1 beyond 40 sd (agent via exception catch or erf already yielding exact 0/1, plus infinity checks) and propagate exceptions within 40 sd; no observable difference found."
+Math-61,rest,FIXED,correct,Throws same NotStrictlyPositiveException type; only message context differs.
+Math-62,rest,BUDGET_EXHAUSTED,,
+Math-63,b100,FIXED,correct,"Identical: delegates to equals(x, y, 1)."
+Math-64,rest,STAGNATION,,
+Math-65,rand20,FIXED,correct,Same weight fix in getChiSquare; developer's getRMS change is an equivalent refactor.
+Math-66,rest,STAGNATION,,
+Math-67,rest,STAGNATION,,
+Math-68,rest,STAGNATION,,
+Math-69,rest,BUDGET_EXHAUSTED,,
+Math-7,rest,FIXED,incorrect,Agent edits a test file (DormandPrince853IntegratorTest) instead of fixing AbstractIntegrator event handling.
+Math-70,rest,FIXED,correct,Identical.
+Math-71,rest,STAGNATION,,
+Math-72,rest,FIXED,correct,Identical to developer fix.
+Math-73,rest,FIXED,correct,"At that point endpoints always same sign, so unconditional throw equals developer's yMin*yMax>0 check."
+Math-75,rest,FIXED,correct,Identical to developer fix.
+Math-76,rest,STAGNATION,,
+Math-77,rest,FIXED,correct,Correct max-abs LInf norm in both classes; equivalent to dev using inherited implementation.
+Math-78,rest,FIXED,correct,Same corner-case fix: shift ta when ga and gb share sign before solving.
+Math-79,rest,STAGNATION,,
+Math-8,rest,FIXED,incorrect,"Test-specific: uses singletons.get(1) class; throws IndexOutOfBounds for a single-point distribution and ArrayStoreException for mixed subclasses, unlike dev's Object[]."
+Math-80,b100,STAGNATION,,
+Math-81,rest,STAGNATION,,
+Math-82,rest,FIXED,correct,Identical: >= 0 changed to > 0.
+Math-83,rest,STAGNATION,,
+Math-84,rest,STAGNATION,,
+Math-85,rest,FIXED,correct,Identical.
+Math-87,b100,STAGNATION,,
+Math-88,rest,STAGNATION,,
+Math-89,rest,FIXED,correct,Same instanceof Comparable guard throwing IllegalArgumentException.
+Math-9,rest,FIXED,correct,"Copies line and negates direction, same as developer."
+Math-90,rest,FIXED,incorrect,"Frequency with custom Comparator: non-Comparable value accepted by agent, dev throws ClassCastException on cast; dev also adds addValue(Comparable) overload absent in agent."
+Math-91,rest,FIXED,correct,Same long cross-multiplication comparison.
+Math-92,b100,STAGNATION,,
+Math-93,b100,FIXED,incorrect,"Agent fixes only factorialDouble; factorialLog(n<21) still sums logs rather than log(exact n!), giving different (less accurate) results than developer."
+Math-94,rest,FIXED,correct,Same zero check as developer.
+Math-95,rest,FIXED,incorrect,"Agent always uses 1.0 as initial domain; for denominator df > 2 dev uses the mean d/(d-2), so bracketing and numerical inverse results differ."
+Math-97,rest,FIXED,incorrect,Endpoint roots go through iterative solve: f zero at both endpoints returns max (dev min); non-bracketing case with both |f|<=accuracy may return max where dev returns min.
+Math-98,rest,FIXED,correct,Identical: output arrays sized by nRows in both classes.
+Math-99,b100,STAGNATION,,
+Mockito-1,rest,FIXED,incorrect,"Agent just removes the exception; varargs invocations capture nothing, while dev captures each argument and vararg element."
+Mockito-10,rest,STAGNATION,,
+Mockito-11,b100,FIXED,correct,Equals now compares wrapped methods for DelegatingMethod; hashCode 1 remains contract-consistent.
+Mockito-12,rest,FIXED,correct,Same instanceof checks returning raw type or Object.class.
+Mockito-13,b100,BUDGET_EXHAUSTED,,
+Mockito-14,rest,STAGNATION,,
+Mockito-16,rest,STAGNATION,,
+Mockito-17,rest,STAGNATION,,
+Mockito-18,b100,FIXED,correct,Returns empty collection for Iterable return type.
+Mockito-19,rest,BUDGET_EXHAUSTED,,
+Mockito-2,rand20,BUDGET_EXHAUSTED,,
+Mockito-20,rest,STAGNATION,,
+Mockito-21,rest,FIXED,incorrect,"Agent looks up constructor by outer instance's enclosing class: outer instance that is a subclass of the declared outer type, or itself nested, fails while developer's isInstance matching works."
+Mockito-23,b100,STAGNATION,,
+Mockito-25,rest,STAGNATION,,
+Mockito-26,rest,FIXED,correct,Identical: double default 0D.
+Mockito-27,b100,STAGNATION,,
+Mockito-28,rest,STAGNATION,,
+Mockito-29,rest,FIXED,correct,Identical.
+Mockito-3,rest,BUDGET_EXHAUSTED,,
+Mockito-30,b100,FIXED,correct,Both make the SmartNullPointerException message include the unstubbed method call with its arguments; only wording/placement of that line differs.
+Mockito-31,rest,FIXED,correct,"Formats arguments comma-separated with String.valueOf, equivalent to Arrays.toString without brackets."
+Mockito-32,rest,STAGNATION,,
+Mockito-33,rest,STAGNATION,,
+Mockito-34,b100,FIXED,incorrect,"For invocations with fewer arguments than matchers, agent captures null into the ArgumentCaptor; dev skips capturing, so captor.getAllValues() differs."
+Mockito-35,rest,STAGNATION,,
+Mockito-36,rand20,STAGNATION,,
+Mockito-37,rest,STAGNATION,,
+Mockito-38,rest,FIXED,correct,Identical null-safe toString.
+Mockito-4,rest,STAGNATION,,
+Mockito-5,rest,FIXED,incorrect,"handleVerifyException called twice for non-Mockito AssertionError: sleeps twice per poll, halving polling rate, so a success near the timeout can be missed where dev passes."
+Mockito-6,rest,BUDGET_EXHAUSTED,,
+Mockito-7,rest,STAGNATION,,
+Mockito-8,rest,STAGNATION,,
+Mockito-9,rest,STAGNATION,,
+Time-1,rest,STAGNATION,,
+Time-10,rand20,STAGNATION,,
+Time-11,rest,STAGNATION,,
+Time-12,rest,STAGNATION,,
+Time-13,rest,STAGNATION,,
+Time-14,rest,STAGNATION,,
+Time-15,rest,FIXED,correct,Same Long.MIN_VALUE overflow check for -1 case.
+Time-16,rest,FIXED,incorrect,Agent uses iMillis==0 as sentinel: parseInto with instant at 1970-01-01T00:00 local and month-first format sets year to default 2000 instead of 1970.
+Time-17,rest,FIXED,incorrect,"Agent shifts hint by +1h only; in America/New_York fall overlap, adjustOffset(instant in EDT, true) returns instant unchanged in agent, instant+1h in dev."
+Time-18,rest,STAGNATION,,
+Time-19,rest,STAGNATION,,
+Time-2,rest,STAGNATION,,
+Time-20,rest,FIXED,incorrect,"Requires zone ID followed by end or space; parsing 'Europe/London]' or any ID followed by a literal like ',' fails, while dev's longest-match parses it."
+Time-22,rest,BUDGET_EXHAUSTED,,
+Time-23,rest,FIXED,correct,"Same mapping entries as dev (WET, CET, MET, ECT, EET, IET, AGT, IST, VST); only insertion order differs, which does not affect the HashMap."
+Time-24,b100,STAGNATION,,
+Time-25,rest,STAGNATION,,
+Time-26,b100,STAGNATION,,
+Time-27,rest,STAGNATION,,
+Time-3,rest,STAGNATION,,
+Time-4,rest,FIXED,correct,Identical: uses public validating constructor.
+Time-5,rest,FIXED,correct,"Same normalization by supported year/month fields, throwing when unrepresentable; minor edge differences only."
+Time-6,rest,STAGNATION,,
+Time-7,rest,BUDGET_EXHAUSTED,,
+Time-8,rest,STAGNATION,,
+Time-9,rest,FIXED,incorrect,"Agent only adds hour range check; forOffsetMillis(86400000) still accepted, while developer throws IllegalArgumentException for out-of-range millis."

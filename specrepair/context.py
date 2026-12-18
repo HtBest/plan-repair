@@ -283,7 +283,7 @@ def derived_clauses(co: Checkout, index: SourceIndex, ev: Evidence, selected: li
         package, _, simple = method.binary_owner.split("$")[0].rpartition(".")
         for name in ((package + "." if package else "") + simple + "Test", (package + "." if package else "") + "Test" + simple):
             info = index.types.get(name)
-            if info is not None and str(info.file).startswith(str(co.test_root)) and name not in classes:
+            if info is not None and str(info.file).startswith(co.test_prefixes) and name not in classes:
                 classes.append(name)
     passing = [t for t in test_methods(index, classes) if t not in triggers]
     rows = derive(index, selected, [(t, True) for t in triggers] + [(t, False) for t in passing])
@@ -322,7 +322,7 @@ def collect(co: Checkout, methods: dict, output: Path) -> dict:
         helpers = []
         for owner, name, file, line in stack_frames(trace):
             helper = index.at(file, line, owner)
-            if helper is None or helper.signature == (found[0].signature if found else "") or not helper.file.startswith(str(co.test_root)):
+            if helper is None or helper.signature == (found[0].signature if found else "") or not helper.file.startswith(co.test_prefixes):
                 continue
             hid = ev.add("test-helper", helper.signature, helper.source, index.relative(helper.file), helper.start, helper.end)
             if hid not in helpers:

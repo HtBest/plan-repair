@@ -622,6 +622,10 @@ def execute_write_range(project_name, bug_index, changes_dicts, agent):
         test_lines = list(original_lines)
         test_lines = _apply_changes_to_lines(test_lines, resolved)
         ok, error_msg = _validate_java_syntax(file_name, test_lines)
+        if not ok and project_name.startswith("Swel") and not _validate_java_syntax(file_name, list(original_lines))[0]:
+            # SWE-bench-Live bugs only: javalang (Java <= 8) cannot parse even the unmodified file
+            # (newer Java syntax), so this check would reject every fix. Let the compiler decide.
+            ok = True
         if not ok:
             return ("Your fix has a Java syntax error and was NOT applied to avoid wasting a test cycle.\n"
                     "Error: {}\n"
@@ -710,6 +714,30 @@ def extract_lines_range(name, index):
     return min_max
 
 
+def _swel_fallback_tree(project_name, content, error):
+    """SWE-bench-Live (Swel*) projects only: stand-in for javalang.parse.parse(content).
+
+    javalang only knows Java <= 8, so files using newer syntax (switch expressions, records, ...)
+    raise. For Swel* projects, list classes/methods with the javalang-free scanner from
+    swebench_live/ and return them as javalang nodes; every other project re-raises the error.
+    """
+    if not str(project_name).startswith("Swel"):
+        raise error
+    import sys
+    swel_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "swebench_live")
+    if swel_dir not in sys.path:
+        sys.path.insert(0, swel_dir)
+    from build_dataset import fallback_method_spans
+    classes = {}
+    for _, _, sig in fallback_method_spans(content):
+        qualified, name = sig.split("(")[0].rsplit(".", 1)
+        cls = qualified.split(".")[-1].split("$")[-1]
+        body = classes.setdefault(cls, [])
+        if name != "<init>":
+            body.append(javalang.tree.MethodDeclaration(name=name))
+    return [(None, javalang.tree.ClassDeclaration(name=c, body=b)) for c, b in classes.items()]
+
+
 @command(
     "get_classes_and_methods",
     "This function allows you to get all classes and methods names within a file.\
@@ -751,7 +779,10 @@ def get_classes_and_methods(project_name: str, bug_index: str, file_path: str, a
     with open(os.path.join(workspace, project_dir, file_path)) as tfp:
         content = tfp.read()
 
-    tree = javalang.parse.parse(content)
+    try:
+        tree = javalang.parse.parse(content)
+    except Exception as e:
+        tree = _swel_fallback_tree(project_name, content, e)
 
     classes = {}
     for path, node in tree:
@@ -828,7 +859,10 @@ def search_code_base(project_name:str, bug_index:str, key_words: list, agent: Ag
         #logger.debug("searching file: " + file)
         with open(file, encoding='utf-8', errors='ignore') as jf:
             content = jf.read()
-        tree = javalang.parse.parse(content)
+        try:
+            tree = javalang.parse.parse(content)
+        except Exception as e:
+            tree = _swel_fallback_tree(project_name, content, e)
         for path, node in tree:
             if isinstance(node, javalang.tree.ClassDeclaration):
                 class_name = node.name

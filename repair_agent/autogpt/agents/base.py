@@ -37,24 +37,6 @@ def history_command_dict(content: str) -> dict[str, Any]:
     raw = extract_dict_from_response(content)
     return normalize_llm_response_dict(raw, log=False) if raw else raw
 
-# Commands that only gather context — looping on these burns budget without fixing.
-INFO_GATHERING_COMMANDS = frozenset({
-    "read_range",
-    "get_classes_and_methods",
-    "extract_method_code",
-    "get_info",
-    "run_tests",
-    "grep",
-    "search_files",
-    "search_code",
-    "list_files",
-    "read_file",
-    "analyze_code",
-    "get_method_body",
-    "find_similar_calls",
-    "ask_chatgpt",
-})
-
 FIX_ATTEMPT_COMMANDS = frozenset({
     "write_fix",
     "write_range",
@@ -482,7 +464,6 @@ please use the indicated format and produce a list, like this:
         """Return a human-readable reason if the agent is stuck in a useless loop."""
         control = self.hyperparams.get("stagnation_control", {})
         same_limit = int(control.get("same_command_repeat_limit", 3))
-        info_window = int(control.get("max_consecutive_info_commands", 12))
 
         fingerprints = self._iter_executed_command_fingerprints()
         if not fingerprints:
@@ -498,15 +479,6 @@ please use the indicated format and produce a list, like this:
                     "Repeated identical command '{}' {} times (limit: {}).".format(
                         name, count, same_limit
                     )
-                )
-
-        if len(fingerprints) >= info_window:
-            tail = fingerprints[-info_window:]
-            tail_names = [fp.split("|", 1)[0] for fp in tail]
-            if all(name in INFO_GATHERING_COMMANDS for name in tail_names):
-                return (
-                    "Last {} commands were info-gathering only (no fix attempt). "
-                    "Agent appears stuck reading the same code.".format(info_window)
                 )
 
         return None

@@ -11,7 +11,7 @@ if TYPE_CHECKING:
 
 def _default_temperature(model: str) -> float:
     temperature = float(os.environ.get("TEMPERATURE", "0.0"))
-    if model.startswith("gpt-5"):
+    if model.startswith(("gpt-5", "gpt-6")):   # reasoning models accept only the default temperature
         return 1.0
     return temperature
 
@@ -27,7 +27,7 @@ def get_langchain_chat_model(
 
     if config is None:
         config = Config()
-    if temperature is None:
+    if temperature is None or model.startswith(("gpt-5", "gpt-6")):
         temperature = _default_temperature(model)
 
     if use_anthropic_native_api(model, config):

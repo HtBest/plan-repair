@@ -1,12 +1,13 @@
 """Step 5 adapter: supply the shared specrepair backend input to RepairAgent.
 
-Four ``spec_level`` values (``hyperparams`` of ``run_ablation.sh``), for the
+Five ``spec_level`` values (``hyperparams`` of ``run_ablation.sh``), for the
 Step 6 comparison:
 
 - ``informal_plan``:      the existing informal plan (generate + verify), unchanged;
 - ``informal_plan_deps``: the informal plan followed by the dependency context;
 - ``generated_specs``:    Step 3 specs (unfiltered) + dependency context, no LLM call here;
-- ``filtered_specs``:     Step 4 filtered specs + dependency context, no LLM call here.
+- ``filtered_specs``:     Step 4 filtered specs + dependency context, no LLM call here;
+- ``diagnosed_specs``:    the diagnosis-first spec section (specrepair.diagnose) + dependency context.
 
 The inputs are read from ``$SPECREPAIR_BACKEND_INPUTS/<Project>-<id>/<level>.json``
 (built by ``python -m specrepair.backend``, shared with ReInFix). They only
@@ -28,7 +29,7 @@ from typing import Callable
 
 from autogpt.logs import logger
 
-SPECREPAIR_LEVELS = ("informal_plan", "informal_plan_deps", "generated_specs", "filtered_specs")
+SPECREPAIR_LEVELS = ("informal_plan", "informal_plan_deps", "generated_specs", "filtered_specs", "diagnosed_specs")
 
 
 def _inputs():

@@ -15,6 +15,13 @@ import xml.etree.ElementTree as ET
 from .tools import WORK, run, tool_path
 
 FRAME = re.compile(r"\bat\s+([\w.$]+)\.([\w$<>]+)\(([^:()]+):(\d+)\)")
+# Java 9+ frames can carry a class loader / module prefix: "at app//a.B.m(...)", "at mod@1.0/a.B.m(...)".
+MODULE_PREFIX = re.compile(r"(\bat\s+)(?:[\w.$@+-]*/)+(?=[\w$]+\.)")
+
+
+def plain_frames(trace: str) -> str:
+    """The trace with module / class loader prefixes removed from its frames."""
+    return MODULE_PREFIX.sub(r"\1", trace)
 
 
 def d4j_env() -> dict:
@@ -64,10 +71,58 @@ class Checkout:
     triggers: list[str]
     java: str
     failures: dict[str, str] = field(default_factory=dict)   # trigger -> stack trace
+    # Multi-module projects (SWE-bench-Live): every source / test root and class directory; empty = the single ones above.
+    source_roots: list[Path] = field(default_factory=list)
+    test_roots: list[Path] = field(default_factory=list)
+    class_dirs: list[Path] = field(default_factory=list)
+    test_class_dirs: list[Path] = field(default_factory=list)
 
     @property
     def roots(self) -> list[str]:
-        return [str(self.source_root), str(self.test_root)]
+        return list(dict.fromkeys([str(r) for r in (self.source_roots or [self.source_root])]
+                                  + [str(r) for r in (self.test_roots or [self.test_root])]))
+
+    @property
+    def test_prefixes(self) -> tuple[str, ...]:
+        """Test source roots, for `str(file).startswith(co.test_prefixes)`."""
+        return tuple(str(r) for r in (self.test_roots or [self.test_root]))
+
+    @property
+    def all_class_dirs(self) -> list[Path]:
+        return list(dict.fromkeys((self.class_dirs or [self.classes]) + (self.test_class_dirs or [self.test_classes])))
+
+
+def swel(bug_id: str) -> bool:
+    """SWE-bench-Live bugs behind the Defects4J-compatible shim (repair_agent/swebench_live/bin/defects4j)."""
+    return bug_id.startswith("Swel")
+
+
+def platform_jars(classpath: list[str]) -> list[str]:
+    """What running Jupiter tests on the JUnit Platform needs beyond a test classpath that has the Jupiter API: the Jupiter
+    engine, the platform engine, commons and launcher of the matching versions, from the same local Maven repository
+    (surefire adds them itself, so its recorded classpath may lack them). [] when the tests are not Jupiter tests or a
+    jar is missing."""
+    names = {os.path.basename(p): p for p in classpath}
+    api = next((p for n, p in names.items() if re.match(r"junit-jupiter-api-.+\.jar$", n) and "/org/junit/" in p), None)
+    if api is None:
+        return []
+    repo = Path(api.split("/org/junit/")[0])
+    jupiter = re.match(r"junit-jupiter-api-(.+)\.jar$", os.path.basename(api)).group(1)
+    major, _, rest = jupiter.partition(".")
+    platform = next((re.match(r"junit-platform-[a-z]+-(.+)\.jar$", n).group(1) for n in names
+                     if re.match(r"junit-platform-(engine|commons)-.+\.jar$", n)),
+                    jupiter if int(major) >= 6 else "1." + rest)      # JUnit 5.x.y pairs with Platform 1.x.y; 6 shares one version
+    wanted = [("org/junit/jupiter", "junit-jupiter-engine", jupiter)] + [("org/junit/platform", a, platform) for a in
+                                                                         ("junit-platform-engine", "junit-platform-commons", "junit-platform-launcher")]
+    found = []
+    for group, artifact, version in wanted:
+        if any(n.startswith(artifact + "-") for n in names):
+            continue
+        jar = repo / group / artifact / version / (artifact + "-" + version + ".jar")
+        if not jar.is_file():
+            return []
+        found.append(str(jar))
+    return found
 
 
 def checkout(bug_id: str, workspace: Path) -> Checkout:
@@ -87,8 +142,16 @@ def checkout(bug_id: str, workspace: Path) -> Checkout:
     classpath = list(dict.fromkeys([str(classes), str(test_classes)] + classpath))
     env = d4j_env()
     java = str(Path(env["JAVA_HOME"]) / "bin/java") if env.get("JAVA_HOME") else "java"
-    return Checkout(bug_id, workspace.resolve(), resolve(export(workspace, "dir.src.classes")), resolve(export(workspace, "dir.src.tests")),
-                    classes, test_classes, classpath, [t for t in export(workspace, "tests.trigger").splitlines() if t], java)
+    co = Checkout(bug_id, workspace.resolve(), resolve(export(workspace, "dir.src.classes")), resolve(export(workspace, "dir.src.tests")),
+                  classes, test_classes, classpath, [t for t in export(workspace, "tests.trigger").splitlines() if t], java)
+    if swel(bug_id):
+        # The bug's own JDK; every module the failing tests' classpath reaches (derived from the tests, not the fix).
+        co.java = str(Path(export(workspace, "swel.java.home")) / "bin/java")
+        dirs = lambda name: [resolve(p) for p in export(workspace, name).split(os.pathsep) if p]
+        co.source_roots, co.test_roots = dirs("swel.src.dirs"), dirs("swel.test.dirs")
+        co.class_dirs, co.test_class_dirs = dirs("swel.bin.dirs"), dirs("swel.bintest.dirs")
+        co.classpath.extend(j for j in platform_jars(co.classpath) if j not in co.classpath)
+    return co
 
 
 def covered_lines(xml_path: Path) -> dict[str, list[int]]:
@@ -123,8 +186,11 @@ def run_trigger(co: Checkout, trigger: str, output: Path) -> dict:
     output.mkdir(parents=True, exist_ok=True)
     execution, xml = output / "coverage.exec", output / "coverage.xml"
     env = d4j_env()
+    # Behind the SWE-bench-Live shim Maven runs the test in a forked JVM, and the Maven JVM (which gets the agent too)
+    # exits last: append, so it does not overwrite the test JVM's data with its own empty data.
+    execution.unlink(missing_ok=True)
     env["JAVA_TOOL_OPTIONS"] = (env.get("JAVA_TOOL_OPTIONS", "") + " -javaagent:" + str(tool_path("jacoco_agent"))
-                                + "=destfile=" + str(execution.resolve()) + ",append=false").strip()
+                                + "=destfile=" + str(execution.resolve()) + ",append=" + ("true" if swel(co.bug_id) else "false")).strip()
     calls = output / "runtime-calls"
     recorder = tool_path("call_recorder")
     record_calls = os.environ.get("SPECREPAIR_RUNTIME_CALLS", "1") != "0" and recorder.is_file()
@@ -139,7 +205,7 @@ def run_trigger(co: Checkout, trigger: str, output: Path) -> dict:
     proc = run([str(tool_path("defects4j")), "test", "-t", trigger], cwd=co.workspace, env=env, timeout=TEST_TIMEOUT)
     (output / "test-stdout.txt").write_text(proc.stdout + proc.stderr)
     failing = co.workspace / "failing_tests"
-    trace = failing.read_text(errors="replace") if failing.exists() else ""
+    trace = plain_frames(failing.read_text(errors="replace")) if failing.exists() else ""
     result = {"trigger": trigger, "stacktrace": trace, "coverage": [], "lines": {}, "coverage_status": "UNKNOWN",
               "runtime_calls": runtime_calls(calls) if record_calls else [],
               "runtime_calls_status": "RECORDED" if record_calls else ("DISABLED" if recorder.is_file() else "NO_RECORDER_JAR")}
@@ -149,7 +215,7 @@ def run_trigger(co: Checkout, trigger: str, output: Path) -> dict:
     # Only real class files: test resource directories can hold malformed
     # archives that make the JaCoCo report fail.
     report = ["java", "-jar", str(tool_path("jacoco_cli")), "report", str(execution), "--xml", str(xml)]
-    for i, directory in enumerate((co.classes, co.test_classes)):
+    for i, directory in enumerate(co.all_class_dirs):
         staged = output / "classes" / str(i)
         for original in Path(directory).rglob("*.class"):
             copy = staged / original.relative_to(directory)
@@ -168,7 +234,7 @@ def run_trigger(co: Checkout, trigger: str, output: Path) -> dict:
 def project_classes(co: Checkout) -> list[str]:
     """Binary names of the compiled project and test classes (what the call recorder instruments)."""
     names = set()
-    for directory in (co.classes, co.test_classes):
+    for directory in co.all_class_dirs:
         for path in Path(directory).rglob("*.class"):
             names.add(str(path.relative_to(directory).with_suffix("")).replace(os.sep, ".").replace("/", "."))
     return sorted(names)

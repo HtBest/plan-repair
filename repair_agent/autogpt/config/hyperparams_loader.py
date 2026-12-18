@@ -17,8 +17,6 @@ EXIT_SPEC_FAILED = 4
 DEFAULT_STAGNATION_CONTROL: dict[str, int] = {
     # Same command + args repeated this many times → stop (wasted re-reads).
     "same_command_repeat_limit": 3,
-    # Last N commands all info-gathering, no fix attempt → stop (spinning).
-    "max_consecutive_info_commands": 12,
 }
 
 DEFAULT_SPEC_CONTROL: dict[str, int] = {
